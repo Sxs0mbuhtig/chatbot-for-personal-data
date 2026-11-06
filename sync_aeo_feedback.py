@@ -6,9 +6,8 @@ from services.lexicon import ts_client, COLLECTION_NAME
 UNMATCHED_FILE = "unmatched_queries.json"
 
 # Blacklist invalid compounds/typos from being auto-indexed into AEO
-INVALID_TYPOS = {
-    "ចែសដឹង": "ចេះដឹង"  # Maps invalid typo to suggestion
-}
+INVALID_TYPOS = {"ចែសដឹង": "ចេះដឹង"}  # Maps invalid typo to suggestion
+
 
 def process_unmatched_telemetry():
     if not os.path.exists(UNMATCHED_FILE):
@@ -19,7 +18,8 @@ def process_unmatched_telemetry():
         unmatched = json.load(f)
 
     frequently_requested = [
-        item for item in unmatched.values() 
+        item
+        for item in unmatched.values()
         if item.get("count", 0) >= 3 and item.get("status") == "pending_ai_review"
     ]
 
@@ -27,12 +27,14 @@ def process_unmatched_telemetry():
 
     for item in frequently_requested:
         term = item["query"]
-        
+
         # Guard against invalid typos
         if term in INVALID_TYPOS:
             item["status"] = "rejected_typo"
             item["suggested_correction"] = INVALID_TYPOS[term]
-            print(f"Rejected invalid typo term '{term}'. Suggested correction: '{INVALID_TYPOS[term]}'")
+            print(
+                f"Rejected invalid typo term '{term}'. Suggested correction: '{INVALID_TYPOS[term]}'"
+            )
             continue
 
         doc = {
@@ -44,9 +46,9 @@ def process_unmatched_telemetry():
             "source_title": "AEO Feedback Engine Auto-Index",
             "is_official_chuon_nath": False,
             "is_variant": False,
-            "sort_index": int(time.time())
+            "sort_index": int(time.time()),
         }
-        
+
         try:
             ts_client.collections[COLLECTION_NAME].documents.upsert(doc)
             item["status"] = "auto_indexed_aeo"
@@ -56,6 +58,7 @@ def process_unmatched_telemetry():
 
     with open(UNMATCHED_FILE, "w", encoding="utf-8") as f:
         json.dump(unmatched, f, ensure_ascii=False, indent=2)
+
 
 if __name__ == "__main__":
     process_unmatched_telemetry()

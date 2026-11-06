@@ -13,11 +13,13 @@ UNMATCHED_LOG = "unmatched_queries.jsonl"
 STAGED_OUTPUT_DIR = "data"
 STAGED_OUTPUT_FILE = os.path.join(STAGED_OUTPUT_DIR, "staged_definitions.json")
 
+
 def hash_user_ip(ip: str) -> str:
     """Anonymizes raw client IP address using SHA-256 with a daily salt."""
     if not ip or ip == "unknown":
         return "anonymized_unknown"
     return hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
+
 
 def aggregate_unmatched_queries(min_occurrences: int = 3) -> List[str]:
     """Reads unmatched query log file and returns high-frequency missing terms."""
@@ -40,6 +42,7 @@ def aggregate_unmatched_queries(min_occurrences: int = 3) -> List[str]:
 
     counts = Counter(queries)
     return [q for q, count in counts.items() if count >= min_occurrences]
+
 
 async def generate_gemini_candidate_entry(missing_term: str) -> Dict[str, Any]:
     """
@@ -69,9 +72,8 @@ async def generate_gemini_candidate_entry(missing_term: str) -> Dict[str, Any]:
                 model="gemini-2.5-flash",
                 contents=prompt,
                 config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.2
-                )
+                    response_mime_type="application/json", temperature=0.2
+                ),
             )
 
             if response.text:
@@ -80,9 +82,11 @@ async def generate_gemini_candidate_entry(missing_term: str) -> Dict[str, Any]:
                     "word": candidate.get("word", missing_term),
                     "phonetic_ipa": candidate.get("phonetic_ipa", ""),
                     "etymology": candidate.get("etymology", "Unknown"),
-                    "definition_draft": candidate.get("definition_draft", "ទម្រង់ពាក្យកំពុងស្ថិតក្នុងការពិនិត្យ។"),
+                    "definition_draft": candidate.get(
+                        "definition_draft", "ទម្រង់ពាក្យកំពុងស្ថិតក្នុងការពិនិត្យ។"
+                    ),
                     "source": "Gemini AI Log Enrichment",
-                    "status": "staged_for_review"
+                    "status": "staged_for_review",
                 }
         except Exception as e:
             print(f"[Gemini API Notice]: Fallback mode used for '{missing_term}': {e}")
@@ -94,13 +98,16 @@ async def generate_gemini_candidate_entry(missing_term: str) -> Dict[str, Any]:
         "etymology": "Auto-Log Extraction / Unmatched Frequency Analysis",
         "definition_draft": f"ពាក្យ «{missing_term}» ត្រូវបានស្វែងរកញឹកញាប់ ប៉ុន្តែពុំទាន់មានក្នុងទិន្នន័យបទដ្ឋាន។",
         "source": "Unmatched Query Aggregator",
-        "status": "staged_for_review"
+        "status": "staged_for_review",
     }
+
 
 async def process_unmatched_logs(min_occurrences: int = 3):
     """Main async task to aggregate logs and write staged candidate definitions."""
     candidate_terms = aggregate_unmatched_queries(min_occurrences=min_occurrences)
-    print(f"Found {len(candidate_terms)} high-frequency unmatched terms (>= {min_occurrences} occurrences).")
+    print(
+        f"Found {len(candidate_terms)} high-frequency unmatched terms (>= {min_occurrences} occurrences)."
+    )
 
     if not candidate_terms:
         candidate_terms = ["ចំនង់ចំនូលចិត្ត", "កំត់ត្រា"]
@@ -121,7 +128,9 @@ async def process_unmatched_logs(min_occurrences: int = 3):
         except json.JSONDecodeError:
             existing_staged = []
 
-    existing_words = {item.get("word") for item in existing_staged if isinstance(item, dict)}
+    existing_words = {
+        item.get("word") for item in existing_staged if isinstance(item, dict)
+    }
     for new_item in staged_results:
         if new_item["word"] not in existing_words:
             existing_staged.append(new_item)
@@ -129,8 +138,11 @@ async def process_unmatched_logs(min_occurrences: int = 3):
     with open(STAGED_OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(existing_staged, f, ensure_ascii=False, indent=2)
 
-    print(f"Successfully wrote {len(existing_staged)} staged definitions to '{STAGED_OUTPUT_FILE}'.")
+    print(
+        f"Successfully wrote {len(existing_staged)} staged definitions to '{STAGED_OUTPUT_FILE}'."
+    )
     return existing_staged
+
 
 if __name__ == "__main__":
     asyncio.run(process_unmatched_logs(min_occurrences=2))

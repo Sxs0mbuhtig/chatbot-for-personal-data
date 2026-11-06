@@ -14,13 +14,14 @@ Analyze Khmer compound words derived from Pali or Sanskrit.
 Return ONLY a JSON object with keys: "root_1", "root_2", and "meaning".
 Roots must strictly use Khmer script characters only (e.g., នយ + ឧបាយ -> នយោបាយ). Never use Devanagari or Latin characters for roots."""
 
+
 def query_ollama(khmer_word):
     prompt = f"Word: {khmer_word}\nProvide the exact root components and English meaning in JSON."
     payload = {
         "model": OLLAMA_MODEL,
         "prompt": f"{SYSTEM_PROMPT}\n\n{prompt}",
         "format": "json",
-        "stream": False
+        "stream": False,
     }
     try:
         response = requests.post(OLLAMA_URL, json=payload, timeout=90)
@@ -30,19 +31,17 @@ def query_ollama(khmer_word):
         print(f"[Ollama Error]: {e}")
         return None
 
+
 def query_cloud_api(khmer_word):
     """Fallback API call for complex etymologies."""
-    headers = {
-        "Authorization": f"Bearer {API_KEY}",
-        "Content-Type": "application/json"
-    }
+    headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
     payload = {
-        "model": "deepseek/deepseek-chat", # or google/gemini-flash / anthropic/claude-3.5-haiku
+        "model": "deepseek/deepseek-chat",  # or google/gemini-flash / anthropic/claude-3.5-haiku
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": f"Analyze word: {khmer_word}"}
+            {"role": "user", "content": f"Analyze word: {khmer_word}"},
         ],
-        "response_format": {"type": "json_object"}
+        "response_format": {"type": "json_object"},
     }
     try:
         response = requests.post(API_URL, json=payload, headers=headers, timeout=15)
@@ -53,11 +52,12 @@ def query_cloud_api(khmer_word):
         print(f"[API Error]: {e}")
         return None
 
+
 def validate_parse(result, word):
     """Quality check to ensure local LLM didn't hallucinate or fail."""
     if not result or not isinstance(result, dict):
         return False
-    
+
     root1 = result.get("root_1", "")
     root2 = result.get("root_2", "")
     meaning = result.get("meaning", "")
@@ -71,26 +71,30 @@ def validate_parse(result, word):
 
     return True
 
+
 def parse_khmer_lexicon(word):
     print(f"--- Processing: {word} ---")
-    
+
     # Try Local Ollama 7B first
     result = query_ollama(word)
-    
+
     if validate_parse(result, word):
         print(f"✓ Resolved via Local Ollama ({OLLAMA_MODEL})")
         return result
-    
+
     # Fallback to API if local validation fails or key is present
-    print("⚠ Local validation failed or low-confidence result. Triggering API Fallback...")
+    print(
+        "⚠ Local validation failed or low-confidence result. Triggering API Fallback..."
+    )
     if API_KEY and API_KEY != "YOUR_API_KEY_HERE":
         api_result = query_cloud_api(word)
         if api_result:
             print("✓ Resolved via Cloud API Fallback")
             return api_result
-            
+
     print("X Parse failed on both local and cloud endpoints.")
     return result
+
 
 # --- Execution Test ---
 if __name__ == "__main__":

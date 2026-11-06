@@ -9,7 +9,7 @@ from khmer_normalizer import (
     clean_khmer_text,
     extract_echo_roots,
     get_independent_vowel_variants,
-    KHMER_LEK_TO
+    KHMER_LEK_TO,
 )
 
 # =====================================================================
@@ -18,7 +18,7 @@ from khmer_normalizer import (
 
 COENG = "\u17d2"  # ជើង
 
-# Strict Phonetic Alternation Sets 
+# Strict Phonetic Alternation Sets
 ALTERNATION_SETS = [
     {"ល", "ឡ"},
     {"ក", "គ"},
@@ -32,26 +32,42 @@ CONSONANT_SHIFTERS = {"\u17c9", "\u17ca"}  # ៉ , ៊
 
 # Register Detection Patterns
 FRANCO_PATTERNS = [
-    r".*ស្ដ$", r".*ត៍$", r".*ហ្វ$", r".*ឡូ$", r".*ណាល់$", r"^ស៊ីញ៉េ$", r"^ស៊ីញេ$", r"^កូដ$"
+    r".*ស្ដ$",
+    r".*ត៍$",
+    r".*ហ្វ$",
+    r".*ឡូ$",
+    r".*ណាល់$",
+    r"^ស៊ីញ៉េ$",
+    r"^ស៊ីញេ$",
+    r"^កូដ$",
 ]
 
-ENGLO_PATTERNS = [
-    r".*ហ្វ្លូ.*", r".*ស្ដារ.*", r".*ប្រូ.*", r".*ហ៊ីត.*"
-]
+ENGLO_PATTERNS = [r".*ហ្វ្លូ.*", r".*ស្ដារ.*", r".*ប្រូ.*", r".*ហ៊ីត.*"]
 
-PHONETIC_MODERN_PATTERNS = [
-    r".*លឺ.*", r".*រលឹក.*", r".*រំលឹក.*", r".*រឹស.*"
-]
+PHONETIC_MODERN_PATTERNS = [r".*លឺ.*", r".*រលឹក.*", r".*រំលឹក.*", r".*រឹស.*"]
 
-FORMAL_CLASSICAL_PATTERNS = [
-    r".*ឮ.*", r".*រឭក.*", r".*ឫស.*"
-]
+FORMAL_CLASSICAL_PATTERNS = [r".*ឮ.*", r".*រឭក.*", r".*ឫស.*"]
 
-KNOWN_EXPRESSIVES = {"ឡេឡឺ", "ង៉ុក", "ង៉ុក", "ក្រង៉ុក", "ង៉ក់", "ង៉ឺតង៉ក់","ង៉ឺតង៉ត","តេងតាង","ប៉េតប៉ត" ,"ត្រេតត្រត", "ងាក់ងើ","ងីងើ", "ឡឺកី"}
+KNOWN_EXPRESSIVES = {
+    "ឡេឡឺ",
+    "ង៉ុក",
+    "ង៉ុក",
+    "ក្រង៉ុក",
+    "ង៉ក់",
+    "ង៉ឺតង៉ក់",
+    "ង៉ឺតង៉ត",
+    "តេងតាង",
+    "ប៉េតប៉ត",
+    "ត្រេតត្រត",
+    "ងាក់ងើ",
+    "ងីងើ",
+    "ឡឺកី",
+}
 
 # =====================================================================
 # PYDANTIC DATA BOUNDARY SCHEMAS
 # =====================================================================
+
 
 class RegisterAnalysis(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
@@ -60,10 +76,13 @@ class RegisterAnalysis(BaseModel):
     confidence_score: float = Field(..., ge=0.0, le=1.0)
     etymology_type: str = Field(..., description="Language or structural origin")
 
+
 class LinguisticContext(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
-    
-    register_type: str = Field(..., alias="register", description="Linguistic register category")
+
+    register_type: str = Field(
+        ..., alias="register", description="Linguistic register category"
+    )
     etymology_type: str = Field(default="native_km")
     boundary_note_km: str = Field(default="")
     educational_explanation_km: str = Field(default="")
@@ -71,6 +90,7 @@ class LinguisticContext(BaseModel):
     @property
     def register(self) -> str:
         return self.register_type
+
 
 class ExpressiveDigestionResult(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
@@ -84,9 +104,10 @@ class ExpressiveDigestionResult(BaseModel):
     resolved_entry: Optional[Dict[str, Any]] = None
     is_known_term: bool = False
 
+
 class TypesenseDocumentSchema(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
-    
+
     register_type: str = Field(default="colloquial", alias="register")
     headword: str
     norm_headword: str
@@ -103,9 +124,11 @@ class TypesenseDocumentSchema(BaseModel):
     def register(self) -> str:
         return self.register_type
 
+
 # =====================================================================
 # CORE INTELLIGENT DIGESTER CLASS
 # =====================================================================
+
 
 class KhmerExpressiveEngine:
     def __init__(self, known_lexicon_db: Optional[Dict[str, Dict[str, Any]]] = None):
@@ -120,7 +143,9 @@ class KhmerExpressiveEngine:
         """Strips trailing Lek To (ៗ) and whitespace."""
         return re.sub(r"[\s\u17d7]+$", "", self.clean_text(text)).strip()
 
-    def generate_phonetic_variants(self, text: str, max_variants: int = 10) -> List[str]:
+    def generate_phonetic_variants(
+        self, text: str, max_variants: int = 10
+    ) -> List[str]:
         """
         Generates phonetic variations based strictly on permitted modern/colloquial sets
         (such as ល <-> ឡ, independent vowels, and consonant shifters), keeping 'រ' strictly independent.
@@ -223,22 +248,24 @@ class KhmerExpressiveEngine:
             primary_register=categories[0],
             detected_registers=categories,
             confidence_score=min(confidence, 1.0),
-            etymology_type=etymology_type
+            etymology_type=etymology_type,
         )
 
-    def build_linguistic_context(self, word: str, register_meta: RegisterAnalysis) -> LinguisticContext:
+    def build_linguistic_context(
+        self, word: str, register_meta: RegisterAnalysis
+    ) -> LinguisticContext:
         """
         Builds user-facing educational context and historical notes.
         """
         primary = register_meta.primary_register
-        
+
         boundary_notes = {
             "expressive_onomatopoeia": "ទម្រង់ពាក្យសូរឧបមា/ពិពណ៌នាមាយាទ រក្សាទម្រង់ស្ទួន ឬសញ្ញាលេខទោ (ៗ)។",
             "formal_classical": "អក្ខរាវិរុទ្ធផ្លូវការតាមវចនានុក្រមសម្តេចព្រះសង្ឃរាជ ជួន ណាត (បុរាណទម្រង់)។",
             "phonetic_modern": "ទម្រង់អក្ខរាវិរុទ្ធសម្រួលតាមបែបសម្លេងនិយាយទំនើប (ចលនាបណ្ឌិត កេង វ៉ាន់សាក់)។",
             "franco_khmer_loanword": "ពាក្យកម្ចីពីភាសាបារាំង ប្រើប្រាស់ក្នុងវិស័យរដ្ឋបាល ច្បាប់ ឬបច្ចេកទេស។",
             "km_english_fusion": "ពាក្យកម្ចី ឬពាក្យស្លែងទំនើបបែបតន្ត្រី Rap/Urban ពីភាសាអង់គ្លេស។",
-            "colloquial_general": "ទម្រង់ពាក្យទូទៅក្នុងភាសាខ្មែរ។"
+            "colloquial_general": "ទម្រង់ពាក្យទូទៅក្នុងភាសាខ្មែរ។",
         }
 
         educational_explanations = {
@@ -247,14 +274,18 @@ class KhmerExpressiveEngine:
             "phonetic_modern": f"ពាក្យ «{word}» ជាទម្រង់សរសេរតាមសម្លេងអានទំនើប។",
             "franco_khmer_loanword": f"ពាក្យ «{word}» ជាពាក្យក្លាយមកពីភាសាបារាំង។",
             "km_english_fusion": f"ពាក្យ «{word}» ជាពាក្យស្លែង/បច្ចេកសព្ទក្លាយមកពីភាសាអង់គ្លេស។",
-            "colloquial_general": f"ពាក្យ «{word}» ប្រើប្រាស់ក្នុងទម្រង់និយាយទូទៅ។"
+            "colloquial_general": f"ពាក្យ «{word}» ប្រើប្រាស់ក្នុងទម្រង់និយាយទូទៅ។",
         }
 
         return LinguisticContext(
             register=primary,
             etymology_type=register_meta.etymology_type,
-            boundary_note_km=boundary_notes.get(primary, boundary_notes["colloquial_general"]),
-            educational_explanation_km=educational_explanations.get(primary, educational_explanations["colloquial_general"])
+            boundary_note_km=boundary_notes.get(
+                primary, boundary_notes["colloquial_general"]
+            ),
+            educational_explanation_km=educational_explanations.get(
+                primary, educational_explanations["colloquial_general"]
+            ),
         )
 
     def digest_input(self, raw_input: str) -> ExpressiveDigestionResult:
@@ -289,8 +320,9 @@ class KhmerExpressiveEngine:
             register_analysis=register_meta,
             linguistic_context=ling_context,
             resolved_entry=matched_entry,
-            is_known_term=matched_entry is not None
+            is_known_term=matched_entry is not None,
         )
+
 
 def is_invalid_definition(def_text: str) -> bool:
     """
@@ -298,9 +330,10 @@ def is_invalid_definition(def_text: str) -> bool:
     """
     if not def_text:
         return True
-    
+
     cleaned = re.sub(r"[\s\u17d4\u200b\u00a0]+", "", def_text)
     return len(cleaned) == 0
+
 
 def sanitize_definition(def_text: str, fallback_text: str = "") -> str:
     """
@@ -308,14 +341,18 @@ def sanitize_definition(def_text: str, fallback_text: str = "") -> str:
     """
     if is_invalid_definition(def_text):
         return fallback_text
-    
+
     cleaned = re.sub(r"^[\s\u17d4\u200b\u00a0]+", "", def_text).strip()
     return cleaned
+
 
 # Global singleton instance
 expressive_engine = KhmerExpressiveEngine()
 
-def build_typesense_payload(entry_data: Dict[str, Any], engine: Optional[KhmerExpressiveEngine] = None) -> Optional[Dict[str, Any]]:
+
+def build_typesense_payload(
+    entry_data: Dict[str, Any], engine: Optional[KhmerExpressiveEngine] = None
+) -> Optional[Dict[str, Any]]:
     """
     Transforms raw entries into fully bridged, searchable documents for Typesense.
     Rejects or cleans empty/punct-only definitions across the lexicon.
@@ -326,12 +363,12 @@ def build_typesense_payload(entry_data: Dict[str, Any], engine: Optional[KhmerEx
 
     cleaned_def = sanitize_definition(raw_def)
     if not cleaned_def:
-        return None 
+        return None
 
     phonetic_variants = eng.generate_phonetic_variants(root, max_variants=10)[:10]
     raw_synonyms = entry_data.get("synonyms", [])
     deduped_synonyms = list(set(raw_synonyms))
-    
+
     return {
         "headword": entry_data.get("headword", ""),
         "norm_headword": root,
@@ -343,5 +380,5 @@ def build_typesense_payload(entry_data: Dict[str, Any], engine: Optional[KhmerEx
         "phonetic_variants": phonetic_variants,
         "is_official_chuon_nath": entry_data.get("is_official_chuon_nath", False),
         "source_title": entry_data.get("source_title", "Khmer Modern Living Lexicon"),
-        "sort_index": entry_data.get("sort_index", int(time.time()))
+        "sort_index": entry_data.get("sort_index", int(time.time())),
     }

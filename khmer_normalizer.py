@@ -4,8 +4,8 @@ import unicodedata2 as unicodedata
 # Khmer Unicode Code Point Sets
 KHMER_BASE_CONSONANTS = set(chr(c) for c in range(0x1780, 0x17B4))
 KHMER_CONSONANT_SHIFTERS = {"\u17c9", "\u17ca"}  # ត្រីសព្ទ, មូសិកទន្ត
-KHMER_DEPENDENT_VOWELS = set(chr(c) for c in range(0x17b6, 0x17c6))
-KHMER_DIACRITICS = set(chr(c) for c in range(0x17c6, 0x17d4)) - KHMER_CONSONANT_SHIFTERS
+KHMER_DEPENDENT_VOWELS = set(chr(c) for c in range(0x17B6, 0x17C6))
+KHMER_DIACRITICS = set(chr(c) for c in range(0x17C6, 0x17D4)) - KHMER_CONSONANT_SHIFTERS
 KHMER_LEK_TO = "\u17d7"  # ៗ
 
 # Classical <-> Modern Independent Vowel & Phonetic Mapping Dictionary
@@ -18,6 +18,7 @@ INDEPENDENT_VOWEL_MAP = {
     "ឫស": ["រឹស"],
     "រឹស": ["ឫស"],
 }
+
 
 def clean_khmer_text(text: str) -> str:
     """
@@ -33,6 +34,7 @@ def clean_khmer_text(text: str) -> str:
     # 3. Collapse whitespace
     text = re.sub(r"\s+", " ", text).strip()
     return text
+
 
 def reorder_khmer_syllable_components(syllable: str) -> str:
     """
@@ -77,6 +79,7 @@ def reorder_khmer_syllable_components(syllable: str) -> str:
 
     return base + shifter + "".join(subscripts) + "".join(vowels) + "".join(diacritics)
 
+
 def normalize_khmer_unicode(text: str) -> str:
     """
     Full canonical Khmer Unicode normalizer:
@@ -85,11 +88,11 @@ def normalize_khmer_unicode(text: str) -> str:
     cleaned = clean_khmer_text(text)
     if not cleaned:
         return ""
-    
+
     syllable_pattern = re.compile(
         r"[\u1780-\u17b3][\u17c9\u17ca]?(?:\u17d2[\u1780-\u17b3])*(?:[\u17b6-\u17c5])*(?:[\u17c6-\u17d3])*"
     )
-    
+
     parts = []
     last_idx = 0
     for m in syllable_pattern.finditer(cleaned):
@@ -99,11 +102,12 @@ def normalize_khmer_unicode(text: str) -> str:
         syllable_text = m.group(0)
         parts.append(reorder_khmer_syllable_components(syllable_text))
         last_idx = end
-    
+
     if last_idx < len(cleaned):
         parts.append(cleaned[last_idx:])
-        
+
     return "".join(parts)
+
 
 def get_independent_vowel_variants(text: str) -> list[str]:
     """
@@ -114,12 +118,13 @@ def get_independent_vowel_variants(text: str) -> list[str]:
     variants = set()
     if clean in INDEPENDENT_VOWEL_MAP:
         variants.update(INDEPENDENT_VOWEL_MAP[clean])
-    
+
     for src, targets in INDEPENDENT_VOWEL_MAP.items():
         if src in clean:
             for tgt in targets:
                 variants.add(clean.replace(src, tgt))
     return list(variants)
+
 
 def extract_echo_roots(text: str) -> list[str]:
     """
@@ -130,14 +135,14 @@ def extract_echo_roots(text: str) -> list[str]:
         return []
     clean = clean_khmer_text(text)
     root_text = re.sub(r"[\s\u17d7]+$", "", clean).strip()
-    
+
     n = len(root_text)
     if n >= 4 and n % 2 == 0:
         half = n // 2
         s1, s2 = root_text[:half], root_text[half:]
         if s1 and s2:
             return [s1, s2, root_text]
-            
+
     return [root_text]
 
 
@@ -152,9 +157,10 @@ def count_khmer_graphemes(text: str) -> int:
     clean = clean_khmer_text(text)
     clusters = re.findall(
         r"\u17d7|[\u1780-\u17b3][\u17c9\u17ca]?(?:\u17d2[\u1780-\u17b3])*(?:[\u17b6-\u17c5])*(?:[\u17c6-\u17d3])*|[^\u1780-\u17b3]",
-        clean
+        clean,
     )
     return len([c for c in clusters if c.strip()])
+
 
 def sanitize_khmer_punctuation(text: str) -> str:
     """
@@ -167,23 +173,26 @@ def sanitize_khmer_punctuation(text: str) -> str:
     """
     if not text:
         return ""
-    
+
     # 1. Fix Loan Commas: replace ',' not followed by space with ', '
     text = re.sub(r",(?!\s)", ", ", text)
-    
+
     # 2. Strip dangling colons (:), periods, and trailing whitespace
     text = re.sub(r"[:\.\s]+$", "", text).strip()
-    
+
     # 3. Contextual Sentence Termination
     # If text ends with Khmer Khan (។), keep it intact
     if text.endswith("។"):
         return text
-        
+
     # Check if text forms a complete sentence / independent clause (e.g. length >= 15 or contains Khmer punctuation/conjunctions)
-    if len(text) >= 15 or any(k in text for k in ["ដែល", "គឺ", "ជា", "មាន", "បាន", "ត្រូវបាន"]):
+    if len(text) >= 15 or any(
+        k in text for k in ["ដែល", "គឺ", "ជា", "មាន", "បាន", "ត្រូវបាន"]
+    ):
         text = text + "។"
-        
+
     return text
+
 
 def normalize_khmer_orthography(text: str) -> str:
     """
@@ -192,5 +201,3 @@ def normalize_khmer_orthography(text: str) -> str:
     delegating to safe canonical Unicode syllable reordering.
     """
     return normalize_khmer_unicode(text)
-
-

@@ -10,17 +10,22 @@ from services.llm_client import gemini_rotator
 
 COLLECTION_NAME = settings.TYPESENSE_COLLECTION
 
-ts_client = typesense.Client({
-    'nodes': [{
-        'host': settings.TYPESENSE_HOST,
-        'port': settings.TYPESENSE_PORT,
-        'protocol': 'http'
-    }],
-    'api_key': settings.TYPESENSE_API_KEY,
-    'connection_timeout_seconds': 2
-})
+ts_client = typesense.Client(
+    {
+        "nodes": [
+            {
+                "host": settings.TYPESENSE_HOST,
+                "port": settings.TYPESENSE_PORT,
+                "protocol": "http",
+            }
+        ],
+        "api_key": settings.TYPESENSE_API_KEY,
+        "connection_timeout_seconds": 2,
+    }
+)
 
 KHMER_DEPENDENT_VOWELS = re.compile(r"^[\u17c6-\u17d3\u17b6-\u17c5]")
+
 
 def _sha256_embedding(text: str, dimensions: int = 384) -> List[float]:
     """
@@ -63,25 +68,31 @@ def generate_embedding(text: str, dimensions: int = 384) -> List[float]:
         except Exception as exc:
             # Log at debug level – this is expected in test/offline environments
             import logging
+
             logging.getLogger(__name__).debug(
                 "[lexicon.generate_embedding] Gemini API unavailable (%s). "
-                "Using SHA-256 fallback.", exc
+                "Using SHA-256 fallback.",
+                exc,
             )
     return _sha256_embedding(text, dimensions)
 
+
 def fetch_word(headword: str) -> Optional[dict]:
     try:
-        res = ts_client.collections[COLLECTION_NAME].documents.search({
-            'q': headword,
-            'query_by': 'headword,norm_headword,canonical_headword',
-            'filter_by': f'headword:=`{headword}` || norm_headword:=`{headword}`',
-            'per_page': 1
-        })
-        if res.get('found', 0) > 0:
-            return res['hits'][0]['document']
+        res = ts_client.collections[COLLECTION_NAME].documents.search(
+            {
+                "q": headword,
+                "query_by": "headword,norm_headword,canonical_headword",
+                "filter_by": f"headword:=`{headword}` || norm_headword:=`{headword}`",
+                "per_page": 1,
+            }
+        )
+        if res.get("found", 0) > 0:
+            return res["hits"][0]["document"]
     except Exception as e:
         print(f"[Typesense Notice] fetch_word notice for '{headword}': {e}")
     return None
+
 
 def vector_search(query: str, limit: int = 10) -> List[dict]:
     """
@@ -92,16 +103,19 @@ def vector_search(query: str, limit: int = 10) -> List[dict]:
     try:
         vec = generate_embedding(query, dimensions=384)
         vec_str = "[" + ",".join(str(v) for v in vec) + "]"
-        response = ts_client.collections[COLLECTION_NAME].documents.search({
-            'q': '*',
-            'vector_query': f'vector_embedding:({vec_str}, k:{limit})',
-            'per_page': limit
-        })
-        raw_hits = response.get('hits', [])
-        return [h.get('document', {}) for h in raw_hits if h.get('document')]
+        response = ts_client.collections[COLLECTION_NAME].documents.search(
+            {
+                "q": "*",
+                "vector_query": f"vector_embedding:({vec_str}, k:{limit})",
+                "per_page": limit,
+            }
+        )
+        raw_hits = response.get("hits", [])
+        return [h.get("document", {}) for h in raw_hits if h.get("document")]
     except Exception as e:
         print(f"[Vector Search Notice] for '{query}': {e}")
         return []
+
 
 def decompose_compound(query: str) -> Optional[dict]:
     prefixes = {
@@ -110,15 +124,15 @@ def decompose_compound(query: str) -> Optional[dict]:
         "ចុង": "Tip / Extremity",
         "មាត់": "Mouth / Opening",
         "ពក": "Protuberance / Swelling",
-        "ក្បាល": "Head / Top Region"
+        "ក្បាល": "Head / Top Region",
     }
-    
+
     for prefix, meaning in prefixes.items():
         if query.startswith(prefix) and len(query) > len(prefix):
-            base_word = query[len(prefix):]
+            base_word = query[len(prefix) :]
             if KHMER_DEPENDENT_VOWELS.match(base_word):
                 continue
-            
+
             base_doc = fetch_word(base_word)
             prefix_doc = fetch_word(prefix)
             if base_doc and prefix_doc:
@@ -129,7 +143,7 @@ def decompose_compound(query: str) -> Optional[dict]:
                     "analysis": f"Compound term composed of [{prefix}] + [{base_word}]",
                     "root_definitions": {
                         prefix: format_document(prefix_doc),
-                        base_word: format_document(base_doc)
-                    }
+                        base_word: format_document(base_doc),
+                    },
                 }
     return None

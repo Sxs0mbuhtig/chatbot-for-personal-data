@@ -1,6 +1,7 @@
 import pytest
 from services import pos_mapper
 
+
 def test_pos_mapper_mapping():
     """Test pos_mapper functions to ensure complete statement coverage."""
     # Test standard mapping if function exists

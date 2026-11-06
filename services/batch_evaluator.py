@@ -16,13 +16,17 @@ TELEMETRY_JSON_FILE = "query_telemetry.json"
 # PYDANTIC SCHEMAS FOR TELEMETRY & BATCH EVALUATION
 # =====================================================================
 
+
 class TelemetryPayload(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     raw_query: str = Field(..., description="Raw query string input from user")
     normalized_root: str = Field(..., description="Normalized root string")
     detected_register: str = Field(default="colloquial_general")
     ip_address: str = Field(default="unknown")
-    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    timestamp: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
+
 
 class UnmatchedQueryRecord(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
@@ -34,6 +38,7 @@ class UnmatchedQueryRecord(BaseModel):
     last_logged: str
     status: str = "pending_ai_review"
 
+
 class BatchEvaluationReport(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     total_unmatched_unique: int
@@ -41,44 +46,71 @@ class BatchEvaluationReport(BaseModel):
     high_priority_candidates: List[UnmatchedQueryRecord]
     register_breakdown: Dict[str, int]
 
+
 class HistoricalContext(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
-    boundary_note_km: str = Field(..., description="Historical orthographic or usage boundary note in Khmer")
-    educational_explanation_km: str = Field(..., description="Educational explanation in Khmer")
-    
+    boundary_note_km: str = Field(
+        ..., description="Historical orthographic or usage boundary note in Khmer"
+    )
+    educational_explanation_km: str = Field(
+        ..., description="Educational explanation in Khmer"
+    )
+
+
 class KhmerLinguisticEntry(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     input_term: str = Field(..., description="Raw input query string")
     canonical_headword: str = Field(..., description="Canonical standard headword form")
     norm_root: str = Field(..., description="Normalized root form")
-    phonetic_spelling: str = Field(..., description="Khmer phonetic pronunciation spelling")
+    phonetic_spelling: str = Field(
+        ..., description="Khmer phonetic pronunciation spelling"
+    )
     pos: str = Field(default="ន.", description="Part of speech tag")
-    register_type: str = Field(default="colloquial_general", alias="register", description="Linguistic register category")
-    etymology_type: str = Field(default="Colloquial Khmer", description="Etymological origin classification")
+    register_type: str = Field(
+        default="colloquial_general",
+        alias="register",
+        description="Linguistic register category",
+    )
+    etymology_type: str = Field(
+        default="Colloquial Khmer", description="Etymological origin classification"
+    )
     historical_context: HistoricalContext
     definition_km: str = Field(..., description="Khmer language dictionary definition")
-    usage_examples: List[str] = Field(default_factory=list, description="Usage example sentences in Khmer")
-    phonetic_variants: List[str] = Field(default_factory=list, description="Phonetic spelling variants")
+    usage_examples: List[str] = Field(
+        default_factory=list, description="Usage example sentences in Khmer"
+    )
+    phonetic_variants: List[str] = Field(
+        default_factory=list, description="Phonetic spelling variants"
+    )
     synonyms: List[str] = Field(default_factory=list, description="Khmer synonyms")
-    is_chuon_nath_standard: bool = Field(default=False, description="Whether entry exists in Chuon Nath dictionary")
-    confidence_score: float = Field(default=0.9, ge=0.0, le=1.0, description="AI confidence score")
+    is_chuon_nath_standard: bool = Field(
+        default=False, description="Whether entry exists in Chuon Nath dictionary"
+    )
+    confidence_score: float = Field(
+        default=0.9, ge=0.0, le=1.0, description="AI confidence score"
+    )
 
     @property
     def register(self) -> str:
         return self.register_type
 
+
 class LinguisticContext(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
-    
-    register_type: str = Field(..., alias="register", description="Linguistic register category")
+
+    register_type: str = Field(
+        ..., alias="register", description="Linguistic register category"
+    )
     etymology_type: str = Field(default="native_km")
     boundary_note_km: str = Field(default="")
     educational_explanation_km: str = Field(default="")
-    
+
+
 # =====================================================================
 # BATCH TELEMETRY EVALUATOR CLASS
 # =====================================================================
+
 
 class BatchTelemetryEvaluator:
     def __init__(self, storage_dir: str = "."):
@@ -105,7 +137,7 @@ class BatchTelemetryEvaluator:
         raw_query: str,
         normalized_root: str,
         detected_register: str,
-        ip: str = "unknown"
+        ip: str = "unknown",
     ) -> TelemetryPayload:
         """
         Validates payload via Pydantic and logs unmatched query telemetry to JSON/JSONL queues.
@@ -114,7 +146,7 @@ class BatchTelemetryEvaluator:
             raw_query=raw_query,
             normalized_root=normalized_root,
             detected_register=detected_register,
-            ip_address=ip
+            ip_address=ip,
         )
 
         unmatched = self._load_json(self.unmatched_json_path)
@@ -128,7 +160,7 @@ class BatchTelemetryEvaluator:
                 "count": 0,
                 "first_logged": payload.timestamp,
                 "last_logged": payload.timestamp,
-                "status": "pending_ai_review"
+                "status": "pending_ai_review",
             }
 
         unmatched[q_key]["count"] += 1
@@ -159,11 +191,15 @@ class BatchTelemetryEvaluator:
                 normalized_root=item.get("normalized_root", item.get("query", "")),
                 detected_register=item.get("detected_register", "colloquial_general"),
                 count=item.get("count", 1),
-                first_logged=item.get("first_logged", datetime.now(timezone.utc).isoformat()),
-                last_logged=item.get("last_logged", datetime.now(timezone.utc).isoformat()),
-                status=item.get("status", "pending_ai_review")
+                first_logged=item.get(
+                    "first_logged", datetime.now(timezone.utc).isoformat()
+                ),
+                last_logged=item.get(
+                    "last_logged", datetime.now(timezone.utc).isoformat()
+                ),
+                status=item.get("status", "pending_ai_review"),
             )
-            
+
             reg = rec.detected_register
             register_counts[reg] = register_counts.get(reg, 0) + rec.count
 
@@ -176,27 +212,36 @@ class BatchTelemetryEvaluator:
             total_unmatched_unique=len(unmatched_data),
             evaluated_at=datetime.now(timezone.utc).isoformat(),
             high_priority_candidates=candidates,
-            register_breakdown=register_counts
+            register_breakdown=register_counts,
         )
+
 
 # =====================================================================
 # LLM BATCH CURATOR SERVICE
 # =====================================================================
 
+
 class LLMBatchCurator:
     def __init__(self, rotator: Optional[GeminiKeyRotator] = None):
         # Accept an injected rotator (useful for testing) or create a default one.
-        self.rotator: GeminiKeyRotator = rotator if rotator is not None else GeminiKeyRotator()
+        self.rotator: GeminiKeyRotator = (
+            rotator if rotator is not None else GeminiKeyRotator()
+        )
 
-    async def evaluate_batch(self, min_hits: int = 5, max_batch_size: int = 5, sleep_interval: float = 2.0) -> List[KhmerLinguisticEntry]:
+    async def evaluate_batch(
+        self, min_hits: int = 5, max_batch_size: int = 5, sleep_interval: float = 2.0
+    ) -> List[KhmerLinguisticEntry]:
         """
         Fetches candidates from TelemetryManager meeting min_hits and generates structured
         Pydantic KhmerLinguisticEntry entries via Google GenAI or deterministic fallback.
         Includes asynchronous rate-limiting and max 5 queries per batch call to prevent API quota lockouts.
         """
         import asyncio
+
         top_queries = await telemetry_manager.get_top_unresolved_queries(limit=100)
-        candidates = [q for q in top_queries if q.get("hits", 0) >= min_hits][:max_batch_size]
+        candidates = [q for q in top_queries if q.get("hits", 0) >= min_hits][
+            :max_batch_size
+        ]
 
         results: List[KhmerLinguisticEntry] = []
         for idx, cand in enumerate(candidates):
@@ -214,9 +259,10 @@ class LLMBatchCurator:
         term: str,
         reg_meta: Dict[str, Any],
         max_retries: int = 3,
-        base_backoff: float = 2.0
+        base_backoff: float = 2.0,
     ) -> Optional[KhmerLinguisticEntry]:
         import asyncio
+
         if self.rotator.current_key:
             for attempt in range(max_retries):
                 try:
@@ -233,16 +279,23 @@ class LLMBatchCurator:
                         config={
                             "response_mime_type": "application/json",
                             "response_schema": KhmerLinguisticEntry,
-                        }
+                        },
                     )
                     if response and getattr(response, "parsed", None):
                         return response.parsed
                 except Exception as e:
                     err_msg = str(e).lower()
                     status_code = getattr(e, "code", getattr(e, "status_code", None))
-                    if status_code == 429 or "429" in err_msg or "resource_exhausted" in err_msg or "quota" in err_msg:
-                        backoff = base_backoff * (2 ** attempt)
-                        print(f"[LLMBatchCurator 429 Quota Exceeded] Backing off for {backoff}s (attempt {attempt + 1}/{max_retries})...")
+                    if (
+                        status_code == 429
+                        or "429" in err_msg
+                        or "resource_exhausted" in err_msg
+                        or "quota" in err_msg
+                    ):
+                        backoff = base_backoff * (2**attempt)
+                        print(
+                            f"[LLMBatchCurator 429 Quota Exceeded] Backing off for {backoff}s (attempt {attempt + 1}/{max_retries})..."
+                        )
                         await asyncio.sleep(backoff)
                         self.rotator.rotate_key()
                     else:
@@ -252,10 +305,10 @@ class LLMBatchCurator:
         # Deterministic Fallback Generator for test/offline environments
         digestion = expressive_engine.digest_input(term)
         ling_context = digestion.linguistic_context
-        
+
         hist_context = HistoricalContext(
             boundary_note_km=ling_context.boundary_note_km,
-            educational_explanation_km=ling_context.educational_explanation_km
+            educational_explanation_km=ling_context.educational_explanation_km,
         )
 
         return KhmerLinguisticEntry(
@@ -272,8 +325,9 @@ class LLMBatchCurator:
             phonetic_variants=digestion.phonetic_variants,
             synonyms=[],
             is_chuon_nath_standard=ling_context.register == "formal_classical",
-            confidence_score=0.9
+            confidence_score=0.9,
         )
+
 
 # Global singletons
 batch_evaluator = BatchTelemetryEvaluator()

@@ -81,11 +81,13 @@ def build_full_fts():
     # Locate this section inside build_full_fts():
     for idx, item in enumerate(data, start=1):
         item_id = item.get("id", idx)
-        
+
         # Update key lookups to handle t_main, t_pos, and t_exp
         headword = item.get("t_main") or item.get("headword") or item.get("word", "")
         pos = item.get("t_pos") or item.get("pos") or item.get("type", "")
-        definition = item.get("t_exp") or item.get("definition") or item.get("meaning", "")
+        definition = (
+            item.get("t_exp") or item.get("definition") or item.get("meaning", "")
+        )
 
         norm_hw = clean_khmer_unicode(headword)
         clean_def = clean_khmer_unicode(definition)
@@ -106,7 +108,9 @@ def build_full_fts():
     cursor.execute("PRAGMA journal_mode = WAL;")
     conn.close()
 
-    print(f"Database populated with {len(data)} entries successfully at '{DB_OUTPUT_PATH}'!")
+    print(
+        f"Database populated with {len(data)} entries successfully at '{DB_OUTPUT_PATH}'!"
+    )
 
 
 if __name__ == "__main__":

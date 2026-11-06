@@ -7,10 +7,12 @@ from pydantic import BaseModel, Field, ConfigDict
 
 try:
     import redis.asyncio as aioredis
+
     HAS_REDIS = True
 except ImportError:
     try:
         import redis as aioredis
+
         HAS_REDIS = True
     except ImportError:
         aioredis = None
@@ -23,17 +25,24 @@ logger = logging.getLogger(__name__)
 # PYDANTIC METADATA SCHEMA
 # =====================================================================
 
+
 class UnresolvedQueryMetadata(BaseModel):
     model_config = ConfigDict(extra="ignore")
     raw_query: str
     normalized_root: str
     register_meta: Dict[str, Any] = Field(default_factory=dict)
-    first_seen: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    last_seen: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    first_seen: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
+    last_seen: str = Field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
+
 
 # =====================================================================
 # TELEMETRY MANAGER CLASS
 # =====================================================================
+
 
 class TelemetryManager:
     def __init__(
@@ -41,7 +50,7 @@ class TelemetryManager:
         redis_host: str = "localhost",
         redis_port: int = 6379,
         redis_db: int = 0,
-        use_in_memory_fallback: bool = True
+        use_in_memory_fallback: bool = True,
     ):
         self.redis_host = redis_host
         self.redis_port = redis_port
@@ -60,7 +69,6 @@ class TelemetryManager:
         if self._redis_client is not None:
             return self._redis_client
 
-
         try:
             client = aioredis.Redis(
                 host=self.redis_host,
@@ -68,14 +76,16 @@ class TelemetryManager:
                 db=self.redis_db,
                 decode_responses=True,
                 socket_timeout=1.0,
-                socket_connect_timeout=1.0
+                socket_connect_timeout=1.0,
             )
             # Test connection
             await client.ping()
             self._redis_client = client
             return self._redis_client
         except Exception as e:
-            logger.warning(f"[TelemetryManager Redis Notice]: Could not connect to Redis at {self.redis_host}:{self.redis_port}. Degrading to in-memory fallback store. Error: {e}")
+            logger.warning(
+                f"[TelemetryManager Redis Notice]: Could not connect to Redis at {self.redis_host}:{self.redis_port}. Degrading to in-memory fallback store. Error: {e}"
+            )
             self._redis_client = None
             return None
 
@@ -83,7 +93,7 @@ class TelemetryManager:
         self,
         raw_query: str,
         normalized_root: str,
-        register_meta: Optional[Dict[str, Any]] = None
+        register_meta: Optional[Dict[str, Any]] = None,
     ) -> None:
         """
         Asynchronously records zero-hit/unresolved query telemetry to Redis or in-memory fallback.
@@ -103,10 +113,12 @@ class TelemetryManager:
                 # 2. Store or update metadata Hash
                 meta_key = f"lexicon:unresolved_meta:{root_key}"
                 existing = await client.hgetall(meta_key)
-                
+
                 if existing:
                     await client.hset(meta_key, "last_seen", now_iso)
-                    await client.hset(meta_key, "count", int(existing.get("count", 1)) + 1)
+                    await client.hset(
+                        meta_key, "count", int(existing.get("count", 1)) + 1
+                    )
                 else:
                     payload = {
                         "raw_query": raw_query,
@@ -114,12 +126,14 @@ class TelemetryManager:
                         "register_meta": json.dumps(reg_meta, ensure_ascii=False),
                         "first_seen": now_iso,
                         "last_seen": now_iso,
-                        "count": 1
+                        "count": 1,
                     }
                     await client.hset(meta_key, mapping=payload)
                 return
             except Exception as e:
-                logger.warning(f"[TelemetryManager Redis Recording Exception]: {e}. Falling back to in-memory store.")
+                logger.warning(
+                    f"[TelemetryManager Redis Recording Exception]: {e}. Falling back to in-memory store."
+                )
 
         # In-Memory Fallback Implementation
         self._memory_hits[root_key] = self._memory_hits.get(root_key, 0) + 1
@@ -129,7 +143,7 @@ class TelemetryManager:
                 "normalized_root": root_key,
                 "register_meta": reg_meta,
                 "first_seen": now_iso,
-                "last_seen": now_iso
+                "last_seen": now_iso,
             }
         else:
             self._memory_meta[root_key]["last_seen"] = now_iso
@@ -143,7 +157,9 @@ class TelemetryManager:
         if client is not None:
             try:
                 # Fetch top N terms with scores from ZSET
-                top_items = await client.zrevrange("lexicon:unresolved_hits", 0, limit - 1, withscores=True)
+                top_items = await client.zrevrange(
+                    "lexicon:unresolved_hits", 0, limit - 1, withscores=True
+                )
                 results = []
                 for term, hits in top_items:
                     meta_key = f"lexicon:unresolved_meta:{term}"
@@ -155,33 +171,41 @@ class TelemetryManager:
                         except Exception:
                             reg_meta_parsed = {}
 
-                    results.append({
-                        "term": term,
-                        "normalized_root": term,
-                        "raw_query": raw_meta.get("raw_query", term),
-                        "hits": int(hits),
-                        "register_meta": reg_meta_parsed,
-                        "first_seen": raw_meta.get("first_seen"),
-                        "last_seen": raw_meta.get("last_seen")
-                    })
+                    results.append(
+                        {
+                            "term": term,
+                            "normalized_root": term,
+                            "raw_query": raw_meta.get("raw_query", term),
+                            "hits": int(hits),
+                            "register_meta": reg_meta_parsed,
+                            "first_seen": raw_meta.get("first_seen"),
+                            "last_seen": raw_meta.get("last_seen"),
+                        }
+                    )
                 return results
             except Exception as e:
-                logger.warning(f"[TelemetryManager Redis Fetch Exception]: {e}. Reading from in-memory fallback.")
+                logger.warning(
+                    f"[TelemetryManager Redis Fetch Exception]: {e}. Reading from in-memory fallback."
+                )
 
         # In-Memory Fallback Sort & Fetch
-        sorted_terms = sorted(self._memory_hits.items(), key=lambda x: x[1], reverse=True)[:limit]
+        sorted_terms = sorted(
+            self._memory_hits.items(), key=lambda x: x[1], reverse=True
+        )[:limit]
         results = []
         for term, hits in sorted_terms:
             meta = self._memory_meta.get(term, {})
-            results.append({
-                "term": term,
-                "normalized_root": term,
-                "raw_query": meta.get("raw_query", term),
-                "hits": hits,
-                "register_meta": meta.get("register_meta", {}),
-                "first_seen": meta.get("first_seen"),
-                "last_seen": meta.get("last_seen")
-            })
+            results.append(
+                {
+                    "term": term,
+                    "normalized_root": term,
+                    "raw_query": meta.get("raw_query", term),
+                    "hits": hits,
+                    "register_meta": meta.get("register_meta", {}),
+                    "first_seen": meta.get("first_seen"),
+                    "last_seen": meta.get("last_seen"),
+                }
+            )
         return results
 
     async def clear_processed_queries(self, terms: List[str]) -> None:
@@ -255,7 +279,6 @@ class TelemetryManager:
                 await asyncio.sleep(throttle_seconds)
 
         return curated
-
 
 
 # Singleton Instance

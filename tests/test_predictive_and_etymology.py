@@ -3,7 +3,10 @@ from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
 
 from services.predictive_engine import predictive_engine, KhmerPredictiveEngine
-from services.composite_etymology_engine import composite_etymology_engine, KhmerCompositeEtymologyEngine
+from services.composite_etymology_engine import (
+    composite_etymology_engine,
+    KhmerCompositeEtymologyEngine,
+)
 from main import app
 
 client = TestClient(app)
@@ -11,6 +14,7 @@ client = TestClient(app)
 # =====================================================================
 # 1. PREDICTIVE ENGINE UNIT TESTS
 # =====================================================================
+
 
 def test_predictive_suggestions_max_10_candidates():
     """Validates that predictive engine generates up to 10 candidate suggestions."""
@@ -44,6 +48,7 @@ def test_predictive_grapheme_levenshtein_edit_distance():
 # =====================================================================
 # 2. COMPOSITE WORD & ETYMOLOGY ENGINE UNIT TESTS
 # =====================================================================
+
 
 def test_composite_word_decomposition():
     """Validates reduplicated and echo compound decomposition into base components."""
@@ -87,6 +92,7 @@ def test_orthographic_alignment_notes():
 # 3. 4-TIER SEARCH RESOLUTION INTEGRATION TESTS
 # =====================================================================
 
+
 def test_tier_1_exact_match_resolution():
     """Tier 1: Direct Normalized Root Match returning exact_match or loanword_match status."""
     response = client.get("/api/v1/search?q=កម្ពុជា")
@@ -108,7 +114,12 @@ def test_tier_3_composite_match_resolution():
     response = client.get("/api/v1/search?q=ងីងើ")
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] in ("composite_match", "exact_match", "phonetic_bridge_match", "success")
+    assert data["status"] in (
+        "composite_match",
+        "exact_match",
+        "phonetic_bridge_match",
+        "success",
+    )
 
 
 def test_tier_4_zero_hit_predictive_suggestions_and_telemetry():

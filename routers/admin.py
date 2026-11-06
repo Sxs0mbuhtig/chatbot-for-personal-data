@@ -10,6 +10,7 @@ from services.lexicon import ts_client, COLLECTION_NAME
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin Pipeline"])
 
+
 class CurationResponse(BaseModel):
     status: str
     min_hits: int
@@ -19,10 +20,9 @@ class CurationResponse(BaseModel):
     curated_entries: List[KhmerLinguisticEntry]
     errors: List[str] = Field(default_factory=list)
 
+
 @router.get("/telemetry/top", response_model=List[Dict[str, Any]])
-async def get_top_unresolved_telemetry(
-    limit: int = Query(default=50, ge=1, le=500)
-):
+async def get_top_unresolved_telemetry(limit: int = Query(default=50, ge=1, le=500)):
     """
     Retrieves top N unresolved search queries sorted by hit frequency from Redis/Telemetry store.
     """
@@ -32,13 +32,13 @@ async def get_top_unresolved_telemetry(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed retrieving unresolved telemetry: {str(e)}"
+            detail=f"Failed retrieving unresolved telemetry: {str(e)}",
         )
+
 
 @router.post("/curate-telemetry", response_model=CurationResponse)
 async def curate_telemetry_batch(
-    min_hits: int = Query(default=5, ge=1),
-    auto_index: bool = Query(default=False)
+    min_hits: int = Query(default=5, ge=1), auto_index: bool = Query(default=False)
 ):
     """
     Triggers LLM Batch Curator for high-frequency unresolved search queries, validates schema,
@@ -52,7 +52,7 @@ async def curate_telemetry_batch(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Batch evaluation failed: {str(e)}"
+            detail=f"Batch evaluation failed: {str(e)}",
         )
 
     processed_terms = []
@@ -72,7 +72,7 @@ async def curate_telemetry_batch(
                     "phonetic_variants": entry.phonetic_variants,
                     "is_official_chuon_nath": entry.is_chuon_nath_standard,
                     "source_title": "AI Automated Curation Engine",
-                    "sort_index": int(time.time())
+                    "sort_index": int(time.time()),
                 }
                 payload = build_typesense_payload(ts_doc, expressive_engine)
                 ts_client.collections[COLLECTION_NAME].documents.upsert(payload)
@@ -93,5 +93,5 @@ async def curate_telemetry_batch(
         processed_count=len(curated_entries),
         indexed_count=indexed_count,
         curated_entries=curated_entries,
-        errors=errors
+        errors=errors,
     )

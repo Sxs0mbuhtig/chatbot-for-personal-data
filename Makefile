@@ -1,38 +1,26 @@
-.PHONY: help deploy deploy-systemd test clean logs status
-
-SHELL := /bin/bash
+.PHONY: help run test format lint clean
 
 help:
-	@echo "km_lexicon Operational Targets:"
-	@echo "  make deploy         - Run clean slate deployment (Docker only, keeps systemd halted)"
-	@echo "  make deploy-systemd - Run deployment and re-enable systemd user services at the end"
-	@echo "  make test           - Run pytest test suite inside the app container"
-	@echo "  make clean          - Purge all containers, volumes, and temporary logs"
-	@echo "  make logs           - Stream live docker compose container logs"
-	@echo "  make status         - Check port bindings, systemd units, and container status"
+	@echo "km_lexicon development commands:"
+	@echo "  make run     - Start the FastAPI development server with reload"
+	@echo "  make test    - Run pytest suite with coverage analysis"
+	@echo "  make format  - Format code using black"
+	@echo "  make lint    - Check code formatting and linting"
+	@echo "  make clean   - Remove cache, coverage, and build artifacts"
 
-deploy:
-	@chmod +x ./reset_and_deploy.sh
-	./reset_and_deploy.sh
-
-deploy-systemd:
-	@chmod +x ./reset_and_deploy.sh
-	./reset_and_deploy.sh --with-systemd
+run:
+	uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 test:
-	docker compose exec -T app pytest tests/ -v
+	PYTHONPATH=. pytest tests/ -v --cov=.
+
+format:
+	black .
+
+lint:
+	black --check .
 
 clean:
-	docker compose down --remove-orphans --volumes
-	docker image prune -f
-
-logs:
-	docker compose logs -f --tail=100
-
-status:
-	@echo "=== PORT 8000 STATUS ==="
-	@sudo lsof -i :8000 || echo "Port 8000 is free"
-	@echo "=== SYSTEMD SERVICES ==="
-	@systemctl --user list-units --type=service | grep -iE 'km_lexicon|uvicorn' || true
-	@echo "=== DOCKER CONTAINERS ==="
-	@docker compose ps
+	find . -type d -name "__pycache__" -exec rm -rf {} +
+	find . -type f -name "*.pyc" -delete
+	rm -rf .pytest_cache .coverage htmlcov .ruff_cache .mypy_cache

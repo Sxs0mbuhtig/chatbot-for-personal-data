@@ -79,6 +79,7 @@ class GeminiKeyRotator:
         """Return a cached genai.Client for *key*, creating it on first use."""
         if key not in self._clients:
             from google import genai  # import deferred to keep module import fast
+
             self._clients[key] = genai.Client(api_key=key)
         return self._clients[key]
 
@@ -183,7 +184,9 @@ class GeminiKeyRotator:
         )
         raise last_exc  # type: ignore[misc]
 
-    def generate_embedding(self, text: str, model: str = "text-embedding-004", dimensions: int = 384) -> list[float]:
+    def generate_embedding(
+        self, text: str, model: str = "text-embedding-004", dimensions: int = 384
+    ) -> list[float]:
         """
         Generate a dense vector embedding for *text* using the Gemini Embedding API.
 
@@ -250,6 +253,7 @@ class GeminiKeyRotator:
 # ---------------------------------------------------------------------------
 # Helper: resize / normalize embedding vectors
 # ---------------------------------------------------------------------------
+
 
 def _normalize_and_resize(vec: list[float], target_dim: int) -> list[float]:
     """

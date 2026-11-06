@@ -1,6 +1,7 @@
 import pytest
 from services import domain_knowledge
 
+
 def test_domain_knowledge_getters():
     """Cover domain knowledge functions and data structures."""
     assert domain_knowledge is not None

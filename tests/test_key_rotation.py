@@ -11,10 +11,10 @@ from unittest.mock import MagicMock, patch, call
 
 from services.llm_client import GeminiKeyRotator, _load_keys
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_rate_limit_error(message: str = "RESOURCE_EXHAUSTED") -> Exception:
     """Create a mock exception that GeminiKeyRotator._is_rate_limit_error recognises."""
@@ -33,6 +33,7 @@ def _make_generic_error(message: str = "Internal Server Error") -> Exception:
 # ---------------------------------------------------------------------------
 # _load_keys() tests
 # ---------------------------------------------------------------------------
+
 
 class TestLoadKeys:
     def test_parses_comma_separated_pool(self, monkeypatch):
@@ -65,6 +66,7 @@ class TestLoadKeys:
 # GeminiKeyRotator._is_rate_limit_error tests
 # ---------------------------------------------------------------------------
 
+
 class TestIsRateLimitError:
     def test_detects_code_429(self):
         exc = MagicMock()
@@ -82,7 +84,11 @@ class TestIsRateLimitError:
     def test_detects_subclass_name(self):
         class ResourceExhaustedError(Exception):
             pass
-        assert GeminiKeyRotator._is_rate_limit_error(ResourceExhaustedError("quota")) is True
+
+        assert (
+            GeminiKeyRotator._is_rate_limit_error(ResourceExhaustedError("quota"))
+            is True
+        )
 
     def test_does_not_match_generic_error(self):
         exc = Exception("Internal Server Error")
@@ -96,6 +102,7 @@ class TestIsRateLimitError:
 # ---------------------------------------------------------------------------
 # GeminiKeyRotator.rotate / current_key tests
 # ---------------------------------------------------------------------------
+
 
 class TestRotation:
     def test_current_key_starts_at_first(self):
@@ -123,6 +130,7 @@ class TestRotation:
 # ---------------------------------------------------------------------------
 # Core behaviour: key rotation on 429
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateContentKeyRotation:
     """
@@ -166,7 +174,9 @@ class TestGenerateContentKeyRotation:
         client_map = {"key1": key1_client, "key2": key2_client}
 
         with patch.object(rotator, "_get_client", side_effect=lambda k: client_map[k]):
-            result = rotator.generate_content(model="gemini-2.5-flash", contents="hello")
+            result = rotator.generate_content(
+                model="gemini-2.5-flash", contents="hello"
+            )
 
         assert result is expected_response
         assert rotator._index == 1  # rotated once
@@ -227,6 +237,7 @@ class TestGenerateContentKeyRotation:
 # ---------------------------------------------------------------------------
 # LLMBatchCurator integration — rotator injection
 # ---------------------------------------------------------------------------
+
 
 class TestLLMBatchCuratorUsesRotator:
     """

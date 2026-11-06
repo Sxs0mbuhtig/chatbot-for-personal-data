@@ -11,7 +11,6 @@ POS_ABBREVIATION_MAP = {
     "អព្ពយសព្ទ": "អ.",
     "បុព្វបទ": "បុព្វ.",
     "នាមរនាប់": "ន.រនាប់",
-    
     # English Equivalents
     "noun": "n.",
     "verb": "v.",
@@ -20,7 +19,7 @@ POS_ABBREVIATION_MAP = {
     "adjective": "adj.",
     "adverb": "adv.",
     "preposition": "prep.",
-    "classifier": "clf."
+    "classifier": "clf.",
 }
 
 # services/pos_mapper.py
@@ -34,13 +33,15 @@ BOUND_DESCRIPTORS_REGISTRY = {
         "requires_lead_noun": ["នំ"],
         "canonical_form": "នំកង",
         "definition_km": "ដែល មាន រាង ជា រង្វង់ ឬ ជា កង (ប្រើ ចំពោះ នំ ៖ នំកង)។",
-        "cultural_note": "នំកង ៖ នំ ប្រពៃណី ខ្មែរ ធ្វើ ពី ម្សៅ ដំណើប..."
+        "cultural_note": "នំកង ៖ នំ ប្រពៃណី ខ្មែរ ធ្វើ ពី ម្សៅ ដំណើប...",
     }
 }
+
 
 def resolve_dependent_entry(term: str) -> dict:
     """Checks if term is a bound descriptor that depends on a lead noun."""
     return BOUND_DESCRIPTORS_REGISTRY.get(term, None)
+
 
 def resolve_pos_label(raw_pos: str) -> str:
     if not raw_pos:

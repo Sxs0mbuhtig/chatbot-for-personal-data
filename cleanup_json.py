@@ -12,7 +12,7 @@ if os.path.exists(UNMATCHED_FILE):
         unmatched = json.load(f)
     if "ចែសដឹង" in unmatched:
         del unmatched["ចែសដឹង"]
-    
+
     # Stage valid 'ចេះដឹង' correctly
     now_utc = datetime.now(timezone.utc).isoformat()
     unmatched["ចេះដឹង"] = {
@@ -20,7 +20,7 @@ if os.path.exists(UNMATCHED_FILE):
         "count": 5,
         "first_logged": now_utc,
         "last_logged": now_utc,
-        "status": "pending_ai_review"
+        "status": "pending_ai_review",
     }
     with open(UNMATCHED_FILE, "w", encoding="utf-8") as f:
         json.dump(unmatched, f, ensure_ascii=False, indent=2)
@@ -36,7 +36,7 @@ valid_entries = [
         "source_title": "វចនានុក្រមខ្មែរ / Khmer Lexicon",
         "is_official_chuon_nath": True,
         "is_variant": False,
-        "sort_index": int(time.time())
+        "sort_index": int(time.time()),
     },
     {
         "headword": "ចែស",
@@ -47,8 +47,8 @@ valid_entries = [
         "source_title": "វចនានុក្រមជួនណាត",
         "is_official_chuon_nath": True,
         "is_variant": False,
-        "sort_index": int(time.time()) + 1
-    }
+        "sort_index": int(time.time()) + 1,
+    },
 ]
 
 for doc in valid_entries:

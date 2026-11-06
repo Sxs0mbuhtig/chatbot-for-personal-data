@@ -1,0 +1,37 @@
+import os
+import json
+import typesense
+from dotenv import load_dotenv
+
+load_dotenv()
+
+def recreate_collection():
+    client = typesense.Client({
+        'nodes': [{
+            'host': os.getenv('TYPESENSE_HOST', 'localhost'),
+            'port': os.getenv('TYPESENSE_PORT', '8108'),
+            'protocol': 'http'
+        }],
+        'api_key': os.getenv('TYPESENSE_API_KEY', 'xyz'),
+        'connection_timeout_seconds': 10
+    })
+
+    collection_name = "omnisense_lexicon"
+
+    with open("schema.json", "r", encoding="utf-8") as f:
+        schema = json.load(f)
+
+    # Drop existing collection if present
+    try:
+        print(f"🗑️ Deleting existing collection '{collection_name}'...")
+        client.collections[collection_name].delete()
+    except Exception as e:
+        print(f"ℹ️ Collection status: {e}")
+
+    # Create new collection with expanded schema
+    print(f"✨ Creating new collection '{collection_name}' with updated infix & Khmer locale settings...")
+    client.collections.create(schema)
+    print("✅ Collection recreated successfully!")
+
+if __name__ == "__main__":
+    recreate_collection()

@@ -7,17 +7,20 @@ from pydantic import BaseModel, Field, ConfigDict
 from khmer_normalizer import (
     clean_khmer_text,
     count_khmer_graphemes,
-    get_independent_vowel_variants
+    get_independent_vowel_variants,
 )
 from services.expressive_engine import expressive_engine, ALTERNATION_SETS
 
 DB_PATH = "chuon_nath_fts.db"
 
+
 class CandidateSuggestion(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     candidate: str = Field(..., description="Suggested candidate word or phrase")
     score: float = Field(..., description="Relevance / similarity score")
-    match_type: str = Field(..., description="prefix, edit_distance, or phonetic_variant")
+    match_type: str = Field(
+        ..., description="prefix, edit_distance, or phonetic_variant"
+    )
 
 
 class KhmerPredictiveEngine:
@@ -39,7 +42,7 @@ class KhmerPredictiveEngine:
                 ORDER BY LENGTH(headword) ASC
                 LIMIT ?
                 """,
-                (pattern, pattern, limit)
+                (pattern, pattern, limit),
             )
             rows = cursor.fetchall()
             return [r[0] for r in rows]
@@ -71,7 +74,9 @@ class KhmerPredictiveEngine:
                     dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
         return dp[m][n]
 
-    def generate_suggestions(self, query: str, max_candidates: int = 10) -> List[CandidateSuggestion]:
+    def generate_suggestions(
+        self, query: str, max_candidates: int = 10
+    ) -> List[CandidateSuggestion]:
         clean = clean_khmer_text(query)
         if not clean:
             return []
@@ -79,13 +84,13 @@ class KhmerPredictiveEngine:
         candidates_map: Dict[str, CandidateSuggestion] = {}
 
         # 1. Phonetic variant expansion (L/R/ឡ, shifters ៉/៊, independent vowels)
-        phonetic_vars = expressive_engine.generate_phonetic_variants(clean, max_variants=10)
+        phonetic_vars = expressive_engine.generate_phonetic_variants(
+            clean, max_variants=10
+        )
         for var in phonetic_vars:
             if var != clean and var not in candidates_map:
                 candidates_map[var] = CandidateSuggestion(
-                    candidate=var,
-                    score=0.9,
-                    match_type="phonetic_variant"
+                    candidate=var, score=0.9, match_type="phonetic_variant"
                 )
 
         # 2. Prefix matching on canonical normalized roots
@@ -95,7 +100,7 @@ class KhmerPredictiveEngine:
                 candidates_map[pm] = CandidateSuggestion(
                     candidate=pm,
                     score=1.0 if pm == clean else 0.85,
-                    match_type="prefix"
+                    match_type="prefix",
                 )
 
         # 3. Grapheme cluster edit distance evaluation (if candidates are few)
@@ -109,13 +114,13 @@ class KhmerPredictiveEngine:
                     if dist <= 2:
                         score = max(0.1, 0.8 - (dist * 0.2))
                         candidates_map[bm] = CandidateSuggestion(
-                            candidate=bm,
-                            score=score,
-                            match_type="edit_distance"
+                            candidate=bm, score=score, match_type="edit_distance"
                         )
 
         # Sort candidates by score descending and return top max_candidates
-        sorted_candidates = sorted(candidates_map.values(), key=lambda c: c.score, reverse=True)
+        sorted_candidates = sorted(
+            candidates_map.values(), key=lambda c: c.score, reverse=True
+        )
         return sorted_candidates[:max_candidates]
 
 

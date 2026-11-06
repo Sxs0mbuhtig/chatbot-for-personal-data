@@ -1,5 +1,9 @@
 import pytest
-from services.composite_etymology_engine import composite_etymology_engine, KhmerCompositeEtymologyEngine
+from services.composite_etymology_engine import (
+    composite_etymology_engine,
+    KhmerCompositeEtymologyEngine,
+)
+
 
 def test_bimm_segmenter_basic():
     """Validates BiMM word segmentation on continuous unspaced Khmer input strings."""
@@ -10,6 +14,7 @@ def test_bimm_segmenter_basic():
     assert len(tokens) >= 1
     assert "".join(tokens) == "កម្ពុជា"
 
+
 def test_bimm_segmenter_grapheme_integrity():
     """Validates that BiMM segmenter preserves all Khmer visual graphemes without dropping characters."""
     engine = KhmerCompositeEtymologyEngine()
@@ -17,6 +22,7 @@ def test_bimm_segmenter_grapheme_integrity():
     tokens = engine.segment_bimm(phrase)
     reconstructed = "".join(tokens)
     assert reconstructed == phrase
+
 
 def test_bimm_integration_in_composite_etymology_engine():
     """Validates that composite etymology engine uses BiMM segmenter for unspaced input."""

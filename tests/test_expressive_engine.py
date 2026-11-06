@@ -7,12 +7,13 @@ from khmer_normalizer import (
     clean_khmer_text,
     count_khmer_graphemes,
     extract_echo_roots,
-    get_independent_vowel_variants
+    get_independent_vowel_variants,
 )
 from services.expressive_engine import KhmerExpressiveEngine
 from services.batch_evaluator import BatchTelemetryEvaluator
 
 client = TestClient(app)
+
 
 def test_grapheme_counting_with_lek_to():
     """Validates that U+17D7 (ៗ / Lek To) is counted as an independent visual grapheme token."""
@@ -24,6 +25,7 @@ def test_grapheme_counting_with_lek_to():
     simple_lek_to = "ង៉ុកៗ"
     assert count_khmer_graphemes(simple_lek_to) == 3
 
+
 def test_extract_echo_roots():
     """Validates echo compound decomposition into constituent root syllables."""
     roots = extract_echo_roots("ងីងើ")
@@ -31,6 +33,7 @@ def test_extract_echo_roots():
 
     roots_lek_to = extract_echo_roots("តេងតាងៗ")
     assert roots_lek_to == ["តេង", "តាង", "តេងតាង"]
+
 
 def test_independent_vowel_bridging():
     """Validates classical <-> modern phonetic independent vowel variant generation."""
@@ -43,13 +46,16 @@ def test_independent_vowel_bridging():
     vars_reus = get_independent_vowel_variants("ឫស")
     assert "រឹស" in vars_reus
 
+
 def test_register_and_etymology_detection():
     """Validates register and etymology classification across different Khmer registers."""
     engine = KhmerExpressiveEngine()
 
     # Expressive / Onomatopoeia
     res_expressive = engine.digest_input("ឡេឡឺ")
-    assert res_expressive.register_analysis.primary_register == "expressive_onomatopoeia"
+    assert (
+        res_expressive.register_analysis.primary_register == "expressive_onomatopoeia"
+    )
     assert res_expressive.linguistic_context.etymology_type == "Expressive Onomatopoeia"
 
     res_lek_to = engine.digest_input("តេងតាងៗ")
@@ -81,9 +87,11 @@ def test_register_and_etymology_detection():
     res_modern = engine.digest_input("រលឹក")
     assert res_modern.register_analysis.primary_register == "phonetic_modern"
 
+
 @patch("routers.search.typesense_client")
 def test_search_resolution_loanwords_and_expressives(mock_typesense):
     """Validates API search resolution endpoint for expressives, loanwords, and phonetic pairs with mocked Typesense client."""
+
     def mock_search_side_effect(query_params):
         q = query_params.get("q", "")
         return {
@@ -92,20 +100,27 @@ def test_search_resolution_loanwords_and_expressives(mock_typesense):
                     "document": {
                         "headword": q,
                         "norm_headword": q,
-                        "definition": f"Mock definition for {q}"
+                        "definition": f"Mock definition for {q}",
                     }
                 }
             ]
         }
 
-    mock_typesense.collections.return_value.documents.search.side_effect = mock_search_side_effect
+    mock_typesense.collections.return_value.documents.search.side_effect = (
+        mock_search_side_effect
+    )
 
     # Loanword resolution: ស៊ីញ៉េ
     response = client.get("/api/v1/search?q=ស៊ីញ៉េ")
     assert response.status_code == 200
     data = response.json()
     assert data["query"] == "ស៊ីញ៉េ"
-    assert data["status"] in ["loanword_match", "exact_match", "phonetic_bridge_match", "unmatched_queued"]
+    assert data["status"] in [
+        "loanword_match",
+        "exact_match",
+        "phonetic_bridge_match",
+        "unmatched_queued",
+    ]
     assert "linguistic_context" in data
     assert data["linguistic_context"]["register"] == "franco_khmer_loanword"
 
@@ -123,12 +138,17 @@ def test_search_resolution_loanwords_and_expressives(mock_typesense):
     assert data["query"] == "តេងតាងៗ"
     assert data["linguistic_context"]["register"] == "expressive_onomatopoeia"
 
+
 def test_batch_telemetry_evaluator(tmp_path):
     """Validates batch telemetry evaluator queueing and candidate aggregation."""
     evaluator = BatchTelemetryEvaluator(storage_dir=str(tmp_path))
 
-    evaluator.queue_unmatched_query("ឡឺកីកី", "ឡឺកីកី", "expressive_onomatopoeia", "127.0.0.1")
-    evaluator.queue_unmatched_query("ឡឺកីកី", "ឡឺកីកី", "expressive_onomatopoeia", "127.0.0.1")
+    evaluator.queue_unmatched_query(
+        "ឡឺកីកី", "ឡឺកីកី", "expressive_onomatopoeia", "127.0.0.1"
+    )
+    evaluator.queue_unmatched_query(
+        "ឡឺកីកី", "ឡឺកីកី", "expressive_onomatopoeia", "127.0.0.1"
+    )
 
     report = evaluator.evaluate_batch(min_hits=1)
     assert report.total_unmatched_unique == 1

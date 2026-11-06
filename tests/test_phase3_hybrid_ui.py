@@ -12,6 +12,7 @@ from routers.search import build_educational_card
 
 client = TestClient(app)
 
+
 def test_generate_embedding_structure():
     """Validates deterministic 384-dimensional vector embedding generation."""
     embedding = generate_embedding("កម្ពុជា", dimensions=384)
@@ -27,13 +28,14 @@ def test_generate_embedding_structure():
     emb3 = generate_embedding("សេរីភាព", dimensions=384)
     assert embedding != emb3
 
+
 def test_educational_card_schema():
     """Validates EducationalCard Pydantic model construction."""
     card = EducationalCard(
         title_km="ព័ត៌មានអក្ខរាវិរុទ្ធ៖ លឺ ➔ ឮ",
         register_label_km="អក្ខរាវិរុទ្ធផ្លូវការ (វចនានុក្រមជួនណាត)",
         historical_context_km="ពាក្យស្វែងរក «លឺ» ត្រូវបានភ្ជាប់តាមសូរសំឡេងទៅទម្រង់ដើម «ឮ»។",
-        is_chuon_nath_official=True
+        is_chuon_nath_official=True,
     )
     assert card.title_km.startswith("ព័ត៌មានអក្ខរាវិរុទ្ធ")
     assert card.is_chuon_nath_official is True
@@ -41,18 +43,22 @@ def test_educational_card_schema():
     assert "register_label_km" in dump
     assert "historical_context_km" in dump
 
+
 def test_build_educational_card_phonetic_bridge():
     """Validates automatic historical context generation when resolving phonetic variants."""
     ling_ctx = {
         "register": "phonetic_modern",
         "etymology_type": "Post-Reform Simplified Spelling",
         "boundary_note_km": "ទម្រង់អក្ខរាវិរុទ្ធសម្រួលតាមបែបសម្លេងនិយាយទំនើប។",
-        "educational_explanation_km": "ពាក្យ «លឺ» ជាទម្រង់សរសេរតាមសម្លេងអានទំនើប។"
+        "educational_explanation_km": "ពាក្យ «លឺ» ជាទម្រង់សរសេរតាមសម្លេងអានទំនើប។",
     }
-    card = build_educational_card("លឺ", ling_ctx, is_official=True, resolved_variant="ឮ")
+    card = build_educational_card(
+        "លឺ", ling_ctx, is_official=True, resolved_variant="ឮ"
+    )
     assert card.is_chuon_nath_official is True
     assert "លឺ ➔ ឮ" in card.title_km
     assert "វចនានុក្រមជួនណាត" in card.historical_context_km
+
 
 def test_search_api_educational_card_payload():
     """Validates public Search API response payload for EducationalCard injection."""
@@ -64,6 +70,7 @@ def test_search_api_educational_card_payload():
     assert edu_card["register_label_km"] == "ពាក្យកម្ចីបារាំង (French Loanword)"
     assert edu_card["is_chuon_nath_official"] is False
 
+
 def test_tier_3_vector_search_fallback():
     """Validates vector search function fallback behavior."""
     results = vector_search("សេរីភាព", limit=5)
@@ -74,6 +81,7 @@ def test_tier_3_vector_search_fallback():
 # NEW: Phase 3 tests
 # ---------------------------------------------------------------------------
 
+
 def test_generate_embedding_falls_back_to_sha256_on_api_error():
     """
     When gemini_rotator.generate_embedding raises (e.g., no keys, network error),
@@ -82,7 +90,11 @@ def test_generate_embedding_falls_back_to_sha256_on_api_error():
     """
     import services.lexicon as lexicon_module
 
-    with patch.object(lexicon_module.gemini_rotator, "generate_embedding", side_effect=RuntimeError("no keys")):
+    with patch.object(
+        lexicon_module.gemini_rotator,
+        "generate_embedding",
+        side_effect=RuntimeError("no keys"),
+    ):
         result = generate_embedding("ភ្នំពេញ", dimensions=384)
 
     assert isinstance(result, list)
@@ -111,8 +123,9 @@ def test_rotator_throttle_delay_fires_between_rotation_retries():
 
     client_map = {"k1": mock_k1, "k2": mock_k2}
 
-    with patch("services.llm_client.time.sleep") as mock_sleep, \
-         patch.object(rotator, "_get_client", side_effect=lambda k: client_map[k]):
+    with patch("services.llm_client.time.sleep") as mock_sleep, patch.object(
+        rotator, "_get_client", side_effect=lambda k: client_map[k]
+    ):
         result = rotator.generate_content(model="gemini-2.5-flash", contents="test")
 
     assert result is success_response
@@ -144,14 +157,20 @@ async def test_telemetry_curation_batch_sleeps_between_llm_calls():
 
     mock_entry = MagicMock()
 
-    with patch("services.telemetry.asyncio.sleep", new_callable=AsyncMock) as mock_sleep, \
-         patch("services.batch_evaluator.llm_batch_curator") as mock_curator:
+    with patch(
+        "services.telemetry.asyncio.sleep", new_callable=AsyncMock
+    ) as mock_sleep, patch(
+        "services.batch_evaluator.llm_batch_curator"
+    ) as mock_curator:
 
         mock_curator._curate_single_term = AsyncMock(return_value=mock_entry)
 
         # Import inside patch scope so the mock is active
         from services import batch_evaluator
-        batch_evaluator.llm_batch_curator._curate_single_term = AsyncMock(return_value=mock_entry)
+
+        batch_evaluator.llm_batch_curator._curate_single_term = AsyncMock(
+            return_value=mock_entry
+        )
 
         results = await manager.run_curation_batch(min_hits=5, throttle_seconds=2.0)
 
@@ -172,7 +191,12 @@ def test_educational_card_phonetic_bridge_api_roundtrip():
     data = response.json()
 
     # Must resolve via phonetic bridge (or exact match if «ឮ» itself is indexed)
-    assert data["status"] in ("phonetic_bridge_match", "exact_match", "vector_semantic_match", "unmatched_queued")
+    assert data["status"] in (
+        "phonetic_bridge_match",
+        "exact_match",
+        "vector_semantic_match",
+        "unmatched_queued",
+    )
 
     # educational_card must always be present
     assert "educational_card" in data
@@ -187,4 +211,3 @@ def test_educational_card_phonetic_bridge_api_roundtrip():
         assert "resolved_variant" in data
         assert "លឺ" in card["title_km"]
         assert "ឮ" in card["title_km"] or data["resolved_variant"] in card["title_km"]
-

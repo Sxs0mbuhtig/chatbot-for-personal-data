@@ -51,8 +51,9 @@ class SearchResponse(BaseModel):
     results: List[SearchResultItem] = Field(default_factory=list)
     compound_terms: List[CompoundTermSchema] = Field(default_factory=list)
     compound_entries: List[SearchResultItem] = Field(default_factory=list)
-    categorized_compounds: Dict[str, List[SearchResultItem]] = Field(default_factory=dict)
+    categorized_compounds: Dict[str, List[SearchResultItem]] = Field(
+        default_factory=dict
+    )
     military_reference: Optional[MilitaryContextSchema] = None
     predictive_suggestions: List[Dict[str, Any]] = Field(default_factory=list)
     composite_analysis: Optional[Dict[str, Any]] = None
-

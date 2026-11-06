@@ -9,7 +9,7 @@ from typing import Dict, List, Any, Optional
 # =====================================================================
 
 KHMER_LEK_TO = "\u17d7"  # ៗ
-COENG = "\u17d2"        # ជើង
+COENG = "\u17d2"  # ជើង
 
 # Phonetic Alternation Sets (L/R Swaps, Glottal/Liquid variations)
 ALTERNATION_SETS = [
@@ -24,17 +24,14 @@ ALTERNATION_SETS = [
 CONSONANT_SHIFTERS = {"\u17c9", "\u17ca"}  # ៉ , ៊
 
 # Loanword Register Heuristics
-FRANCO_PATTERNS = [
-    r".*ស្ដ$", r".*ត៍$", r".*ហ្វ$", r".*ឡូ$", r".*ណាល់$"
-]
+FRANCO_PATTERNS = [r".*ស្ដ$", r".*ត៍$", r".*ហ្វ$", r".*ឡូ$", r".*ណាល់$"]
 
-ENGLO_PATTERNS = [
-    r".*ហ្វ្លូ.*", r".*ស្ដារ.*", r".*ប្រូ.*", r".*ហ៊ីត.*"
-]
+ENGLO_PATTERNS = [r".*ហ្វ្លូ.*", r".*ស្ដារ.*", r".*ប្រូ.*", r".*ហ៊ីត.*"]
 
 # =====================================================================
 # CORE INTELLIGENT DIGESTER CLASS
 # =====================================================================
+
 
 class KhmerExpressiveEngine:
     def __init__(self, known_lexicon_db: Optional[Dict[str, Dict[str, Any]]] = None):
@@ -118,7 +115,7 @@ class KhmerExpressiveEngine:
         return {
             "primary_register": categories[0],
             "detected_registers": categories,
-            "confidence_score": min(confidence, 1.0)
+            "confidence_score": min(confidence, 1.0),
         }
 
     def digest_input(self, raw_input: str) -> Dict[str, Any]:
@@ -129,10 +126,10 @@ class KhmerExpressiveEngine:
         cleaned = self.clean_text(raw_input)
         has_lek_to = KHMER_LEK_TO in cleaned
         root_term = self.strip_lek_to(cleaned)
-        
+
         # 1. Phonetic Bridging & Alternations
         phonetic_variants = self.generate_phonetic_variants(root_term)
-        
+
         # 2. Register & Etymology Analysis
         register_meta = self.detect_register_and_etymology(cleaned)
 
@@ -145,7 +142,9 @@ class KhmerExpressiveEngine:
 
         # Log to Telemetry if unrecognized
         if not matched_entry:
-            self.unknown_telemetry[root_term] = self.unknown_telemetry.get(root_term, 0) + 1
+            self.unknown_telemetry[root_term] = (
+                self.unknown_telemetry.get(root_term, 0) + 1
+            )
 
         # Build payload for feedback loop
         payload = {
@@ -158,8 +157,8 @@ class KhmerExpressiveEngine:
             "is_known_term": matched_entry is not None,
             "telemetry": {
                 "flagged_for_ingestion": matched_entry is None,
-                "hit_count": self.unknown_telemetry.get(root_term, 0)
-            }
+                "hit_count": self.unknown_telemetry.get(root_term, 0),
+            },
         }
         return payload
 
@@ -168,16 +167,19 @@ class KhmerExpressiveEngine:
 # BATCH SEEDING ENGINE & TYPESENSE CONNECTOR
 # =====================================================================
 
-def build_typesense_payload(entry_data: Dict[str, Any], engine: KhmerExpressiveEngine) -> Dict[str, Any]:
+
+def build_typesense_payload(
+    entry_data: Dict[str, Any], engine: KhmerExpressiveEngine
+) -> Dict[str, Any]:
     """
     Transforms raw entries into fully bridged, searchable documents for Typesense.
     """
     root = engine.strip_lek_to(entry_data["headword"])
     phonetic_variants = engine.generate_phonetic_variants(root)
-    
+
     # Combined synonyms and variants for search bridging
     all_synonyms = list(set(entry_data.get("synonyms", []) + phonetic_variants))
-    
+
     return {
         "headword": entry_data["headword"],
         "norm_headword": root,
@@ -189,8 +191,9 @@ def build_typesense_payload(entry_data: Dict[str, Any], engine: KhmerExpressiveE
         "phonetic_variants": phonetic_variants,
         "is_official_chuon_nath": entry_data.get("is_official_chuon_nath", False),
         "source_title": entry_data.get("source_title", "Khmer Modern Living Lexicon"),
-        "sort_index": int(time.time())
+        "sort_index": int(time.time()),
     }
+
 
 # Seed Dataset featuring Expressives, Franco-Khmer, and Km-English Rap Fusion
 SEED_LEXICON_DATA = [
@@ -201,7 +204,7 @@ SEED_LEXICON_DATA = [
         "register": "expressive",
         "definition": "អាការធ្វើភ្នែកស្លឺៗ ឬធ្វើមិនដឹងមិនឮ ហាក់ដូចជាភ្លើៗអត់យល់ការណ៍។",
         "synonyms": ["ឡឺកី", "ឡឺៗ", "ភ្លើៗ"],
-        "is_official_chuon_nath": False
+        "is_official_chuon_nath": False,
     },
     {
         "headword": "តេងតាងៗ",
@@ -209,7 +212,7 @@ SEED_LEXICON_DATA = [
         "register": "expressive",
         "definition": "សូរ ឬអាការយោលចុះឡើង ទយតយ រ揺រអាក់ រកទប់លំនឹងមិនបាន។",
         "synonyms": ["ទយតយ", "តោងតាង"],
-        "is_official_chuon_nath": False
+        "is_official_chuon_nath": False,
     },
     # Franco-Khmer Influenced (Technical/Legal/Daily)
     {
@@ -218,7 +221,7 @@ SEED_LEXICON_DATA = [
         "register": "franco_khmer",
         "definition": "ចុះហត្ថលេខា (ក្លាយមកពីពាក្យបារាំង Signer)។",
         "synonyms": ["ចុះហត្ថលេខា", "ស៊ីញេ"],
-        "is_official_chuon_nath": False
+        "is_official_chuon_nath": False,
     },
     {
         "headword": "កូដ",
@@ -226,7 +229,7 @@ SEED_LEXICON_DATA = [
         "register": "franco_khmer",
         "definition": "ក្រម ឬច្បាប់ (ក្លាយមកពីពាក្យបារាំង Code ដូចជា Code Criminel)។",
         "synonyms": ["ក្រម", "ច្បាប់"],
-        "is_official_chuon_nath": False
+        "is_official_chuon_nath": False,
     },
     # Km-English & Urban Rap Music Fusion
     {
@@ -235,7 +238,7 @@ SEED_LEXICON_DATA = [
         "register": "km_english_fusion",
         "definition": "ជังหวៈ ឬលំហូរចង្វាក់នៃការច្រៀងរ៉ॅप (Flow)។",
         "synonyms": ["លំហូរ", "ចង្វាក់"],
-        "is_official_chuon_nath": False
+        "is_official_chuon_nath": False,
     },
     {
         "headword": "ប្រូ",
@@ -243,8 +246,8 @@ SEED_LEXICON_DATA = [
         "register": "km_english_fusion",
         "definition": "ពាក្យអំពាវនាវហៅមិត្តភក្តិប្រុសៗដោយရင်းស្និទ្ធ (Bro / Brother)។",
         "synonyms": ["បងប្រុស", "ពួកម៉ាក"],
-        "is_official_chuon_nath": False
-    }
+        "is_official_chuon_nath": False,
+    },
 ]
 
 # =====================================================================
@@ -263,15 +266,17 @@ if __name__ == "__main__":
         engine.lexicon_db[doc["norm_headword"]] = doc
 
     print(f"Successfully processed {len(prepared_documents)} seed documents.")
-    print(f"Sample Typesense Payload:\n{json.dumps(prepared_documents[0], ensure_ascii=False, indent=2)}\n")
+    print(
+        f"Sample Typesense Payload:\n{json.dumps(prepared_documents[0], ensure_ascii=False, indent=2)}\n"
+    )
 
     print("=== 2. TESTING INTELLIGENT INPUT DIGESTER ===")
     test_queries = [
-        "រេឬ",        # L/R Swap variant of ឡេឡឺ
-        "តេងតាងៗ",   # Expressive with Lek To
-        "ស៊ីញេ",      # Franco-Khmer variant
-        "ហ្វ្លូ",       # Km-English Rap term
-        "ឡឺកីកី",     # Unregistered slang variation
+        "រេឬ",  # L/R Swap variant of ឡេឡឺ
+        "តេងតាងៗ",  # Expressive with Lek To
+        "ស៊ីញេ",  # Franco-Khmer variant
+        "ហ្វ្លូ",  # Km-English Rap term
+        "ឡឺកីកី",  # Unregistered slang variation
     ]
 
     for q in test_queries:
@@ -281,6 +286,8 @@ if __name__ == "__main__":
         print(f" -> Register: {result['register_analysis']['primary_register']}")
         print(f" -> Phonetic Bridges Generated: {result['phonetic_variants']}")
         print(f" -> Known Term Match: {result['is_known_term']}")
-        if not result['is_known_term']:
-            print(f" -> [TELEMETRY LOGGED] Flagged for Review (Hit Count: {result['telemetry']['hit_count']})")
+        if not result["is_known_term"]:
+            print(
+                f" -> [TELEMETRY LOGGED] Flagged for Review (Hit Count: {result['telemetry']['hit_count']})"
+            )
         print("-" * 60)

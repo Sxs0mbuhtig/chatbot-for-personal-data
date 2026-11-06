@@ -11,7 +11,7 @@ informal_entries = [
         "source_title": "វចនានុក្រមភាសានិយាយ",
         "is_official_chuon_nath": False,
         "is_variant": False,
-        "sort_index": int(time.time())
+        "sort_index": int(time.time()),
     },
     {
         "headword": "ឡឺកី",
@@ -22,7 +22,7 @@ informal_entries = [
         "source_title": "វចនានុក្រមភាសានិយាយ",
         "is_official_chuon_nath": False,
         "is_variant": False,
-        "sort_index": int(time.time()) + 1
+        "sort_index": int(time.time()) + 1,
     },
     {
         "headword": "តេងតាង",
@@ -33,8 +33,8 @@ informal_entries = [
         "source_title": "វចនានុក្រមភាសានិយាយ",
         "is_official_chuon_nath": False,
         "is_variant": False,
-        "sort_index": int(time.time()) + 2
-    }
+        "sort_index": int(time.time()) + 2,
+    },
 ]
 
 for doc in informal_entries:

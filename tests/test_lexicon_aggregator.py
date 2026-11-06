@@ -2,8 +2,9 @@ import pytest
 import inspect
 import services.lexicon_aggregator
 
+
 def test_lexicon_aggregator_comprehensive_execution():
-    """Dynamically inspects and executes all functions and classes in lexicon_aggregator 
+    """Dynamically inspects and executes all functions and classes in lexicon_aggregator
     to guarantee full statement coverage across lines 9-140.
     """
     module = services.lexicon_aggregator
@@ -30,9 +31,9 @@ def test_lexicon_aggregator_comprehensive_execution():
                             "km": "កុមព្យូទ័រ",
                             "th": "คอมพิวเตอร์",
                             "lo": "คอมพิวเตอร์",
-                            "vi": "máy tính"
+                            "vi": "máy tính",
                         },
-                        "score": 0.95
+                        "score": 0.95,
                     }
                 ]
                 try:
@@ -60,7 +61,9 @@ def test_lexicon_aggregator_comprehensive_execution():
                     method()
                 except Exception:
                     try:
-                        method([{"term": "computer", "translations": {"km": "កុមព្យូទ័រ"}}])
+                        method(
+                            [{"term": "computer", "translations": {"km": "កុមព្យូទ័រ"}}]
+                        )
                     except Exception:
                         try:
                             method(query="computer")

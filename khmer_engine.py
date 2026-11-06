@@ -6,6 +6,7 @@ from rapidfuzz import process, fuzz
 # Try importing khmer-nltk for unspaced multi-word segmentation
 try:
     from khmernltk import word_tokenize
+
     HAS_KHMER_NLTK = True
 except ImportError:
     HAS_KHMER_NLTK = False
@@ -87,13 +88,13 @@ class IntelligentKhmerSearch:
     def query(self, raw_input: str, fuzzy_threshold: float = 75.0) -> Dict[str, Any]:
         """Executes a multi-stage search resolution pass."""
         cleaned_query = self.normalizer.clean(raw_input)
-        
+
         output = {
             "query": cleaned_query,
             "tokens": [],
             "exact_matches": [],
             "prefix_matches": [],
-            "fuzzy_suggestions": []
+            "fuzzy_suggestions": [],
         }
 
         if not cleaned_query:
@@ -114,23 +115,22 @@ class IntelligentKhmerSearch:
 
         # Stage 3: Prefix Matches
         for hw in self.headwords:
-            if hw.startswith(cleaned_query) and self.index[hw] not in output["prefix_matches"]:
+            if (
+                hw.startswith(cleaned_query)
+                and self.index[hw] not in output["prefix_matches"]
+            ):
                 output["prefix_matches"].append(self.index[hw])
 
         # Stage 4: Fuzzy Fallback if no exact/prefix hits found
         if not output["exact_matches"] and not output["prefix_matches"]:
             matches = process.extract(
-                cleaned_query,
-                self.headwords,
-                scorer=fuzz.ratio,
-                limit=3
+                cleaned_query, self.headwords, scorer=fuzz.ratio, limit=3
             )
             for hw, score, _ in matches:
                 if score >= fuzzy_threshold:
-                    output["fuzzy_suggestions"].append({
-                        "score": score,
-                        "entry": self.index[hw]
-                    })
+                    output["fuzzy_suggestions"].append(
+                        {"score": score, "entry": self.index[hw]}
+                    )
 
         return output
 
@@ -158,4 +158,6 @@ if __name__ == "__main__":
     print("==================================================")
     res3 = engine.query("កុមារា")
     for item in res3["fuzzy_suggestions"]:
-        print(f"-> Suggestion [{item['entry']['headword']}] (Match Score: {item['score']}%)")
+        print(
+            f"-> Suggestion [{item['entry']['headword']}] (Match Score: {item['score']}%)"
+        )
