@@ -1,13 +1,23 @@
+import os
+import warnings
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Explicitly load .env from the root directory BEFORE any app modules import
+ROOT_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(dotenv_path=ROOT_DIR / ".env")
+
+# Ignore upstream Typesense / typing_extensions deprecation warnings under -W error
+warnings.filterwarnings(
+    "ignore",
+    category=DeprecationWarning,
+    module=r"(typesense|typing_extensions)",
+)
+
 import asyncio
 import pytest
 import httpx
 from main import app
-import os
-from dotenv import load_dotenv
-
-# Automatically load .env variables before any test fixtures or app modules load
-load_dotenv(override=True)
-
 
 @pytest.fixture(scope="session")
 def event_loop():
