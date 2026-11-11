@@ -5,9 +5,9 @@
 
 const LexiconAlerts = {
     /**
-     * Renders a top-level alert card for spelling corrections, non-standard variants, 
+     * Renders a top-level alert card for spelling corrections, non-standard variants,
      * or official Chuon Nath guidance.
-     * 
+     *
      * @param {Object} data - Search API response object
      * @param {HTMLElement} parentContainer - DOM container element to prepend the alert
      */
@@ -16,14 +16,14 @@ const LexiconAlerts = {
             return;
         }
 
-        const isMisspelling = data.orthographic_directive.includes('ខុសអក្ខរាវិរុទ្ធ') || 
+        const isMisspelling = data.orthographic_directive.includes('ខុសអក្ខរាវិរុទ្ធ') ||
                               data.orthographic_directive.includes('Misspelling');
 
         const alertContainer = document.createElement('div');
         alertContainer.id = 'orthographicBanner';
         alertContainer.className = `mb-6 p-4 rounded-xl border shadow-sm transition-all animate-fade-in ${
-            isMisspelling 
-                ? 'bg-amber-50 border-amber-300 text-amber-950' 
+            isMisspelling
+                ? 'bg-amber-50 border-amber-300 text-amber-950'
                 : 'bg-blue-50 border-blue-300 text-blue-950'
         }`;
 
@@ -35,8 +35,8 @@ const LexiconAlerts = {
                         <h4 class="font-bold text-base flex items-center gap-2">
                             <span>${isMisspelling ? 'ការណែនាំអក្ខរាវិរុទ្ធ (Spelling Guidance)' : 'ព័ត៌មានអក្ខរាវិរុទ្ធ (Orthographic Notice)'}</span>
                             <span class="text-xs px-2 py-0.5 rounded-full font-semibold ${
-                                isMisspelling 
-                                    ? 'bg-amber-200 text-amber-900 border border-amber-300' 
+                                isMisspelling
+                                    ? 'bg-amber-200 text-amber-900 border border-amber-300'
                                     : 'bg-blue-200 text-blue-900 border border-blue-300'
                             }">
                                 ${isMisspelling ? 'សំណេរខុស (Misspelling)' : 'ទម្រង់អថេរ (Variant)'}

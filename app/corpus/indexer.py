@@ -23,7 +23,7 @@ class CorpusIndexer:
                 {"name": "id", "type": "string"},
                 {"name": "url", "type": "string"},
                 {"name": "title", "type": "string", "optional": True},
-                {"name": "author", "type": "string", "optional": True},
+                {"name": "author", "type": "string", "optional": True, "facet": True},  # Added facet: true
                 {"name": "published_date", "type": "string", "optional": True, "facet": True},
                 {"name": "content", "type": "string"},
                 {"name": "content_hash", "type": "string", "facet": True},

@@ -12,7 +12,7 @@
   -> Port 8000 is 100% free.
 
 [5/7] Building fresh Docker images (--no-cache) and starting container stack...
- Image km_lexicon-app Building 
+ Image km_lexicon-app Building
 #1 [internal] load local bake definitions
 #1 reading from stdin 534B done
 #1 DONE 0.0s
@@ -931,7 +931,7 @@
 #11 365.8 Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
 #11 365.9 Downloading shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
 #11 382.2 Installing collected packages: sortedcontainers, nvidia-cusparselt-cu13, mpmath, cuda-toolkit, websockets, uvloop, urllib3, unicodedata2, typing-extensions, truststore, triton, tqdm, threadpoolctl, tenacity, tabulate, sympy, sniffio, shellingham, safetensors, regex, redis, rapidfuzz, pyyaml, python-dotenv, python-crfsuite, pygments, pycparser, pyasn1, pluggy, nvidia-nvtx, nvidia-nvjitlink, nvidia-nccl-cu13, nvidia-cufile, nvidia-cuda-runtime, nvidia-cuda-nvrtc, nvidia-cuda-cupti, nvidia-cuda-cccl, numpy, networkx, narwhals, mdurl, MarkupSafe, iniconfig, idna, httptools, hf-xet, h11, fsspec, filelock, distro, cuda-pathfinder, cloudpickle, click, charset_normalizer, certifi, annotated-types, annotated-doc, aiofiles, uvicorn, typing-inspection, scipy, requests, pytest, pydantic-core, pyasn1-modules, opentelemetry-api, nvidia-nvshmem-cu13, nvidia-cusparse, nvidia-cufft, nvidia-cublas, markdown-it-py, khmercut, joblib, jinja2, httpcore2, httpcore, fakeredis, cuda-bindings, cffi, anyio, watchfiles, starlette, scikit-learn, rich, pytest-asyncio, pydantic, nvidia-cusolver, nvidia-cudnn-cu13, httpx2, httpx, cryptography, typesense, typer, sklearn-crfsuite, pydantic-settings, huggingface-hub, google-auth, fastapi, torch, tokenizers, khmer-nltk, transformers, google-genai, sentence-transformers
-#11 542.9 
+#11 542.9
 #11 542.9 Successfully installed MarkupSafe-3.0.4 aiofiles-25.1.0 annotated-doc-0.0.5 annotated-types-0.8.0 anyio-4.16.0 certifi-2026.10.23 cffi-2.1.1 charset_normalizer-3.5.2 click-8.5.0 cloudpickle-3.1.2 cryptography-50.0.2 cuda-bindings-13.4.4 cuda-pathfinder-1.8.5 cuda-toolkit-13.2.2 distro-1.9.0 fakeredis-2.40.0 fastapi-0.162.0 filelock-4.2.7 fsspec-2026.9.0 google-auth-2.62.1 google-genai-2.34.0 h11-0.16.0 hf-xet-1.8.0 httpcore-1.0.9 httpcore2-2.16.0 httptools-0.9.0 httpx-0.28.1 httpx2-2.16.0 huggingface-hub-2.4.0 idna-3.20 iniconfig-2.3.1 jinja2-3.1.6 joblib-1.6.0 khmer-nltk-1.6 khmercut-0.2.0 markdown-it-py-4.2.0 mdurl-0.1.2 mpmath-1.3.0 narwhals-2.28.0 networkx-3.7 numpy-2.5.4 nvidia-cublas-13.4.1.3 nvidia-cuda-cccl-13.3.4.3.1 nvidia-cuda-cupti-13.2.86 nvidia-cuda-nvrtc-13.2.86 nvidia-cuda-runtime-13.2.86 nvidia-cudnn-cu13-9.26.0.51 nvidia-cufft-12.2.0.57 nvidia-cufile-1.17.1.22 nvidia-cusolver-12.2.0.11 nvidia-cusparse-12.7.10.12 nvidia-cusparselt-cu13-0.8.1 nvidia-nccl-cu13-2.30.7 nvidia-nvjitlink-13.4.92 nvidia-nvshmem-cu13-3.7.2 nvidia-nvtx-13.2.86 opentelemetry-api-1.45.2 pluggy-1.7.0 pyasn1-0.6.5 pyasn1-modules-0.4.2 pycparser-3.12 pydantic-2.14.2 pydantic-core-2.50.2 pydantic-settings-2.16.2 pygments-2.21.0 pytest-9.2.0 pytest-asyncio-1.4.1.post1 python-crfsuite-0.9.12 python-dotenv-1.2.4 pyyaml-6.0.3 rapidfuzz-3.14.6 redis-8.1.0 regex-2026.9.29 requests-2.34.2 rich-15.0.0 safetensors-0.8.0 scikit-learn-1.9.1 scipy-1.18.1 sentence-transformers-6.2.0 shellingham-1.5.4 sklearn-crfsuite-0.5.0 sniffio-1.3.1 sortedcontainers-2.4.0 starlette-1.10.0 sympy-1.14.0 tabulate-0.10.0 tenacity-9.1.4 threadpoolctl-3.7.0 tokenizers-0.23.3 torch-2.15.0 tqdm-4.70.1 transformers-5.22.1 triton-3.9.0 truststore-0.10.5 typer-0.27.3 typesense-2.1.1 typing-extensions-4.16.0 typing-inspection-0.4.4 unicodedata2-18.0.0 urllib3-2.8.0 uvicorn-0.54.0 uvloop-0.23.0 watchfiles-1.3.0 websockets-17.4
 #11 542.9 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
 #11 DONE 552.2s
@@ -956,22 +956,22 @@
 
 #15 resolving provenance for metadata file
 #15 DONE 0.0s
- Image km_lexicon-app Built 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Creating 
- Volume km_lexicon_typesense-data Creating 
- Volume km_lexicon_typesense-data Creating 
- Volume km_lexicon_typesense-data Created 
- Volume km_lexicon_typesense-data Created 
- Network km_lexicon_default Created 
- Network km_lexicon_default Created 
- Container khmer_dict_typesense Creating 
- Container khmer_dict_typesense Created 
- Container khmer_dict_api Creating 
- Container khmer_dict_api Created 
- Container khmer_dict_typesense Starting 
- Container khmer_dict_typesense Started 
- Container khmer_dict_typesense Waiting 
+ Image km_lexicon-app Built
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Creating
+ Volume km_lexicon_typesense-data Creating
+ Volume km_lexicon_typesense-data Creating
+ Volume km_lexicon_typesense-data Created
+ Volume km_lexicon_typesense-data Created
+ Network km_lexicon_default Created
+ Network km_lexicon_default Created
+ Container khmer_dict_typesense Creating
+ Container khmer_dict_typesense Created
+ Container khmer_dict_api Creating
+ Container khmer_dict_api Created
+ Container khmer_dict_typesense Starting
+ Container khmer_dict_typesense Started
+ Container khmer_dict_typesense Waiting
  Container khmer_dict_typesense Error dependency typesense failed to start
- Container khmer_dict_api not started: condition "service_healthy" of service "typesense" not met 
+ Container khmer_dict_api not started: condition "service_healthy" of service "typesense" not met
 dependency failed to start: container khmer_dict_typesense is unhealthy

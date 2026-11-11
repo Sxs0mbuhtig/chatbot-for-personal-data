@@ -319,8 +319,8 @@ def query_sqlite_exact(term: str) -> Dict[str, Any]:
 
         cursor.execute(
             """
-            SELECT id, headword, definition, pos 
-            FROM dictionary 
+            SELECT id, headword, definition, pos
+            FROM dictionary
             WHERE (norm_headword = ? OR headword = ?)
               AND TRIM(REPLACE(definition, '។', '')) != ''
             LIMIT 25
@@ -390,8 +390,8 @@ def query_compound_terms(prefix_term: str, limit: int = 15) -> List[Dict[str, An
         query_pattern = f"{prefix_term}%"
         cursor.execute(
             """
-            SELECT id, headword, definition, pos 
-            FROM dictionary 
+            SELECT id, headword, definition, pos
+            FROM dictionary
             WHERE (headword LIKE ? OR norm_headword LIKE ?)
               AND headword != ?
               AND norm_headword != ?

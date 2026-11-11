@@ -51,7 +51,7 @@ def trigger_genai_analysis(query_text: str):
     system_prompt = f"""
     You are Samdach Chuon Nath Lexicographical AI Agent.
     The user searched for: "{query_text}"
-    
+
     Analyze:
     1. Identify if this is a misspelling due to phonetic substitution (e.g., ន vs ណ, ំ vs ម, ដ vs ត).
     2. Provide the canonical spelling according to standard Khmer orthography / Chuon Nath rules.

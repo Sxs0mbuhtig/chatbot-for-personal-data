@@ -13,7 +13,7 @@ def seed_etymology():
     # 1. Insert Sample Sanskrit / Pali Roots (ignoring if already present)
     cursor.execute("""
         INSERT OR IGNORE INTO etymological_roots (lemma_original, transliteration, language_code, gloss_definition)
-        VALUES 
+        VALUES
         ('धर्म', 'dharma', 'sa', 'cosmic order, law, duty'),
         ('धम्म', 'dhamma', 'pi', 'teachings of the Buddha, truth'),
         ('विद्या', 'vidya', 'sa', 'knowledge, science, learning')

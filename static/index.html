@@ -288,7 +288,7 @@
 
             const container = document.getElementById('resultsContainer');
             const statusText = document.getElementById('statusText');
-            
+
             container.innerHTML = '<div class="loading">កំពុងស្វែងរកក្នុងទិន្នន័យ (Querying 4-Tier Engine)...</div>';
             statusText.textContent = 'Searching...';
 
@@ -334,7 +334,7 @@
             if (data.composite_breakdown && data.composite_breakdown.length > 0) {
                 html += `
                     <div class="breakdown-box">
-                        <strong>🧩 ការបំបែកសមាសភាគពាក្យ (Composite Decomposition):</strong> 
+                        <strong>🧩 ការបំបែកសមាសភាគពាក្យ (Composite Decomposition):</strong>
                         ${data.composite_breakdown.map(part => `
                             <span class="breakdown-tag" onclick="applySuggestion('${part}')">${part}</span>
                         `).join(' + ')}
@@ -415,7 +415,7 @@
                 html += `
                     <div class="combined-footer">
                         <strong>កំណត់ចំណាំអក្ខរាវិរុទ្ធ:</strong> ${escapeHtml(note)}<br>
-                        <strong>មាតាសព្ទ (Root Morpheme):</strong> ${escapeHtml(root)} | 
+                        <strong>មាតាសព្ទ (Root Morpheme):</strong> ${escapeHtml(root)} |
                         <strong>អានផ្សេងទៀត:</strong> ${escapeHtml(alt)}
                     </div>
                 `;

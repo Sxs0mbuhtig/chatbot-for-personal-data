@@ -1,6 +1,6 @@
 # Comprehensive Lexicon Audit Report (`LEXICON_AUDIT.md`)
-**Project:** `km_lexicon` — Advanced Khmer Language Digester & Intelligence Engine  
-**Audit Date:** September 21, 2026  
+**Project:** `km_lexicon` — Advanced Khmer Language Digester & Intelligence Engine
+**Audit Date:** September 21, 2026
 **Status:** Audit & Recommendations Complete (Conservative Evaluation Mode)
 
 ---
@@ -57,14 +57,14 @@ def extract_echo_roots(text: str) -> list[str]:
         return []
     clean = clean_khmer_text(text)
     root_text = re.sub(r"[\s\u17d7]+$", "", clean).strip()
-    
+
     n = len(root_text)
     if n >= 4 and n % 2 == 0:
         half = n // 2
         s1, s2 = root_text[:half], root_text[half:]
         if s1 and s2:
             return [s1, s2, root_text]
-            
+
     return [root_text]
 ```
 

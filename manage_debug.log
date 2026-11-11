@@ -5,16 +5,16 @@
 [WARN][2026-10-13 11:07:32] Found lingering or locked container shims. Force-clearing process table...
 [ERROR][2026-10-13 11:07:32] Could not terminate some shim processes. Manual intervention required: Check 'ps -ef | grep shim'.
 [INFO][2026-10-13 11:07:32] Managing component: Docker Compose stack teardown & state cleanup...
- Container khmer_dict_api Stopping 
- Container khmer_dict_api Stopped 
- Container khmer_dict_api Removing 
- Container khmer_dict_api Removed 
- Container khmer_dict_typesense Stopping 
- Container khmer_dict_typesense Stopped 
- Container khmer_dict_typesense Removing 
- Container khmer_dict_typesense Removed 
- Network km_lexicon_default Removing 
- Network km_lexicon_default Removed 
+ Container khmer_dict_api Stopping
+ Container khmer_dict_api Stopped
+ Container khmer_dict_api Removing
+ Container khmer_dict_api Removed
+ Container khmer_dict_typesense Stopping
+ Container khmer_dict_typesense Stopped
+ Container khmer_dict_typesense Removing
+ Container khmer_dict_typesense Removed
+ Network km_lexicon_default Removing
+ Network km_lexicon_default Removed
 [SUCCESS][2026-10-13 11:07:33] Docker compose environment torn down cleanly.
 [INFO][2026-10-13 11:07:33] Checking Typesense volume storage for stale OS lock files...
 [WARN][2026-10-13 11:07:33] Stale Typesense LOCK files discovered. Purging to prevent segmentation faults...
@@ -24,7 +24,7 @@
 [INFO][2026-10-13 11:07:33] Executing diagnostic query against SQLite database...
 [SUCCESS][2026-10-13 11:07:33] SUCCESS: Verified table with 38421 records.
 [INFO][2026-10-13 11:07:33] Initiating component: Rebuilding and launching Docker Compose services...
- Image km_lexicon-web Building 
+ Image km_lexicon-web Building
 #1 [internal] load local bake definitions
 #1 reading from stdin 510B done
 #1 DONE 0.0s
@@ -78,19 +78,19 @@
 
 #13 resolving provenance for metadata file
 #13 DONE 0.0s
- Image km_lexicon-web Built 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Created 
- Network km_lexicon_default Created 
- Container khmer_dict_typesense Creating 
- Container khmer_dict_typesense Created 
- Container khmer_dict_api Creating 
- Container khmer_dict_api Created 
- Container khmer_dict_typesense Starting 
- Container khmer_dict_typesense Started 
- Container khmer_dict_api Starting 
- Container khmer_dict_api Started 
+ Image km_lexicon-web Built
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Created
+ Network km_lexicon_default Created
+ Container khmer_dict_typesense Creating
+ Container khmer_dict_typesense Created
+ Container khmer_dict_api Creating
+ Container khmer_dict_api Created
+ Container khmer_dict_typesense Starting
+ Container khmer_dict_typesense Started
+ Container khmer_dict_api Starting
+ Container khmer_dict_api Started
 [SUCCESS][2026-10-13 11:07:44] Docker compose build and container deployment initiated.
 [INFO][2026-10-13 11:07:44] Performing live health checks on containerized endpoints...
 [INFO][2026-10-13 11:07:44] Polling Typesense service health (port 8108)...
@@ -105,16 +105,16 @@
 [WARN][2026-10-13 11:11:42] Found locked container shims. Force-clearing process table...
 [WARN][2026-10-13 11:11:42] Some shim processes already cleared or required no action.
 [INFO][2026-10-13 11:11:42] Managing component: Docker Compose stack teardown & state cleanup...
- Container khmer_dict_api Stopping 
- Container khmer_dict_api Stopped 
- Container khmer_dict_api Removing 
- Container khmer_dict_api Removed 
- Container khmer_dict_typesense Stopping 
- Container khmer_dict_typesense Stopped 
- Container khmer_dict_typesense Removing 
- Container khmer_dict_typesense Removed 
- Network km_lexicon_default Removing 
- Network km_lexicon_default Removed 
+ Container khmer_dict_api Stopping
+ Container khmer_dict_api Stopped
+ Container khmer_dict_api Removing
+ Container khmer_dict_api Removed
+ Container khmer_dict_typesense Stopping
+ Container khmer_dict_typesense Stopped
+ Container khmer_dict_typesense Removing
+ Container khmer_dict_typesense Removed
+ Network km_lexicon_default Removing
+ Network km_lexicon_default Removed
 [SUCCESS][2026-10-13 11:11:42] Docker compose environment torn down cleanly.
 [INFO][2026-10-13 11:11:42] Checking Typesense volume storage for stale OS lock files...
 [WARN][2026-10-13 11:11:42] Stale Typesense LOCK files discovered. Purging...
@@ -124,7 +124,7 @@
 [INFO][2026-10-13 11:11:42] Executing diagnostic query against SQLite database...
 [SUCCESS][2026-10-13 11:11:42] Verified table successfully with 38421 records.
 [INFO][2026-10-13 11:11:42] Initiating component: Rebuilding and launching Docker Compose services...
- Image km_lexicon-web Building 
+ Image km_lexicon-web Building
 #1 [internal] load local bake definitions
 #1 reading from stdin 510B done
 #1 DONE 0.0s
@@ -177,19 +177,19 @@
 
 #13 resolving provenance for metadata file
 #13 DONE 0.0s
- Image km_lexicon-web Built 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Created 
- Network km_lexicon_default Created 
- Container khmer_dict_typesense Creating 
- Container khmer_dict_typesense Created 
- Container khmer_dict_api Creating 
- Container khmer_dict_api Created 
- Container khmer_dict_typesense Starting 
- Container khmer_dict_typesense Started 
- Container khmer_dict_api Starting 
- Container khmer_dict_api Started 
+ Image km_lexicon-web Built
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Created
+ Network km_lexicon_default Created
+ Container khmer_dict_typesense Creating
+ Container khmer_dict_typesense Created
+ Container khmer_dict_api Creating
+ Container khmer_dict_api Created
+ Container khmer_dict_typesense Starting
+ Container khmer_dict_typesense Started
+ Container khmer_dict_api Starting
+ Container khmer_dict_api Started
 [SUCCESS][2026-10-13 11:11:53] Docker compose build and container deployment initiated.
 [INFO][2026-10-13 11:11:53] Performing live health checks on containerized endpoints...
 [INFO][2026-10-13 11:11:53] Polling Typesense service health (port 8108)...

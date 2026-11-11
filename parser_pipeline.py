@@ -9,8 +9,8 @@ OLLAMA_MODEL = "qwen2.5-coder:14b"
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
 API_KEY = "YOUR_API_KEY_HERE"  # Keep in environment variable in production
 
-SYSTEM_PROMPT = """You are an expert Khmer etymologist. 
-Analyze Khmer compound words derived from Pali or Sanskrit. 
+SYSTEM_PROMPT = """You are an expert Khmer etymologist.
+Analyze Khmer compound words derived from Pali or Sanskrit.
 Return ONLY a JSON object with keys: "root_1", "root_2", and "meaning".
 Roots must strictly use Khmer script characters only (e.g., នយ + ឧបាយ -> នយោបាយ). Never use Devanagari or Latin characters for roots."""
 

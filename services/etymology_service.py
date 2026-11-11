@@ -5,22 +5,22 @@ from typing import List, Dict, Any, Optional
 async def trace_etymology_lineage(db_path: str, target_id: int) -> List[Dict[str, Any]]:
     query = """
     WITH RECURSIVE etymology_tree(depth, root_id, parent_lex_id, target_lex_id, relation) AS (
-        SELECT 
-            1, 
-            source_root_id, 
-            source_lexicon_id, 
-            target_lexicon_id, 
+        SELECT
+            1,
+            source_root_id,
+            source_lexicon_id,
+            target_lexicon_id,
             relation_type
         FROM etymology_edges
         WHERE target_lexicon_id = ?
 
         UNION ALL
 
-        SELECT 
-            et.depth + 1, 
-            e.source_root_id, 
-            e.source_lexicon_id, 
-            e.target_lexicon_id, 
+        SELECT
+            et.depth + 1,
+            e.source_root_id,
+            e.source_lexicon_id,
+            e.target_lexicon_id,
             e.relation_type
         FROM etymology_edges e
         JOIN etymology_tree et ON e.target_lexicon_id = et.parent_lex_id
@@ -71,7 +71,7 @@ async def insert_etymology_edge(
 
     query = """
     INSERT INTO etymology_edges (
-        source_root_id, source_lexicon_id, target_lexicon_id, 
+        source_root_id, source_lexicon_id, target_lexicon_id,
         relation_type, morphological_note, confidence_score
     )
     VALUES (?, ?, ?, ?, ?, ?)

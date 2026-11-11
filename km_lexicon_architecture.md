@@ -9,7 +9,7 @@
 The `km_lexicon` pipeline is engineered to process, curate, and search complex Khmer textual and audio data. It addresses specific orthographic nuances—such as distinguishing standard spellings (e.g., preferring root-preserving forms like កុមព្យូទ័រ over NCKL standardized variants to avoid prefix confusion)—and provides rapid semantic and full-text retrieval across large digital asset repositories.
 
 ## 2. Core Stack & Architecture
-* **API & Backend Layer:** 
+* **API & Backend Layer:**
   * **FastAPI:** Exposes asynchronous endpoints for search queries, data curation, and text processing pipelines.
   * **Python:** Core implementation language utilizing custom signal processing and natural language toolkits (`khmer_nltk`).
 * **Search & Indexing Engine:**

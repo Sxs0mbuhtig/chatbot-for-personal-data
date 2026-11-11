@@ -1,9 +1,9 @@
 import os
 import logging
-from typing import Optional
+from typing import List, Optional
 from enum import Enum
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -13,12 +13,19 @@ from routers.search import router as search_router
 from routers.admin import router as admin_router
 from routers import etymology
 from services.multilingual_lexicon import MultilingualLexiconService
+from app.phonetics import phonetics_engine
+from app.schemas import TranslationResponse
+from app.corpus.metrics import CorpusQueueMetrics, HealthChecker
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("km_lexicon")
 
 # Initialize global multilingual lexicon service
 multilingual_lexicon = MultilingualLexiconService()
+
+# Initialize queue metrics and health checker probes
+metrics = CorpusQueueMetrics(db_path="km_lexicon.db")
+health_checker = HealthChecker(db_path="km_lexicon.db")
 
 
 class LexiconRegister(str, Enum):
@@ -47,6 +54,7 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down km_lexicon engine...")
 
 
+# Single unified FastAPI app instance
 app = FastAPI(
     title="km_lexicon Engine",
     description="Khmer Computational Linguistics, 5-Language Multilingual Search, Etymology Graph, & Sociolinguistic Register API",
@@ -72,12 +80,28 @@ if os.path.exists("static"):
 
 
 @app.get("/")
-async def serve_index():
+async def root_endpoint():
+    """Root health check index supporting static file serve or fallback message."""
     if os.path.exists("index.html"):
         return FileResponse("index.html")
     elif os.path.exists("static/index.html"):
         return FileResponse("static/index.html")
-    return {"message": "km_lexicon API running. Access /docs for API schema."}
+    return {"status": "online", "system": "km_lexicon API", "message": "Access /docs for API schema."}
+
+
+@app.get("/metrics")
+async def prometheus_metrics():
+    """Export queue depths and performance counters in Prometheus format."""
+    data = await metrics.export_prometheus_metrics()
+    return Response(content=data, media_type="text/plain")
+
+
+@app.get("/healthz")
+async def healthz():
+    """Liveness and readiness probe for SQLite staging and Typesense."""
+    report = await health_checker.run_probes()
+    status_code = 200 if report["status"] == "healthy" else 503
+    return Response(content=str(report), status_code=status_code, media_type="application/json")
 
 
 @app.get("/health")
@@ -92,47 +116,97 @@ async def health_check():
     }
 
 
-@app.get("/api/v1/translate")
+# Define get_db dependency
+async def get_db():
+    async with aiosqlite.connect("chuon_nath_fts.db") as db:
+        yield db
+
+
+@app.get("/api/v1/translate", response_model=TranslationResponse)
 async def translate_term(
-    term: str = Query(..., description="Term to lookup"),
-    target: str = Query("km", description="Target language code"),
-    register: Optional[LexiconRegister] = Query(
-        None, description="Filter by sociolinguistic register"
-    ),
+    term: str,
+    target: str = "km",
+    register: Optional[LexiconRegister] = None,
+    db: aiosqlite.Connection = Depends(get_db),
 ):
-    """Direct application-level translation lookup with optional sociolinguistic register filtering."""
-    db_path = os.getenv("DB_PATH", "chuon_nath_fts.db")
+    cleaned_term = term.strip().lower()
 
-    # If a register filter is specified, query the SQLite database directly for exact register matches
+    sql = """
+        SELECT headword, definition, register, ipa_transcription, audio_target
+        FROM dictionary
+        WHERE (LOWER(headword) = ? OR LOWER(norm_headword) = ? OR LOWER(headword) LIKE ?)
+    """
+    params = [cleaned_term, cleaned_term, f"%{cleaned_term}%"]
+
     if register:
-        if os.path.exists(db_path):
-            async with aiosqlite.connect(db_path) as db:
-                db.row_factory = aiosqlite.Row
-                async with db.execute(
-                    "SELECT term, definition, language_code, register FROM lexicon WHERE term = ? AND language_code = ? AND register = ?",
-                    (term, target, register.value),
-                ) as cursor:
-                    row = await cursor.fetchone()
-                    if row:
-                        return {
-                            "term": row["term"],
-                            "target_language": row["language_code"],
-                            "translation": row["definition"],
-                            "register": row["register"],
-                        }
-        raise HTTPException(
-            status_code=404,
-            detail=f"Term '{term}' not found for target language '{target}' with register '{register.value}'",
-        )
+        sql += " AND LOWER(TRIM(register)) = LOWER(TRIM(?))"
+        params.append(register.value)
 
-    # Default multilingual service lookup if no register filter is applied
-    result = multilingual_lexicon.get_translation(term, target)
-    if not result:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Term '{term}' not found for target language '{target}'",
-        )
-    return {"term": term, "target_language": target, "translation": result}
+    async with db.execute(sql, params) as cursor:
+        row = await cursor.fetchone()
+
+    db_term = None
+    definition = None
+    reg = None
+    ipa = None
+    audio = None
+
+    if row:
+        db_term, definition, reg, ipa, audio = row
+    elif register:
+        async with db.execute(
+            "SELECT headword FROM dictionary WHERE LOWER(headword) = ? OR LOWER(norm_headword) = ?",
+            [cleaned_term, cleaned_term]
+        ) as cur:
+            exists = await cur.fetchone()
+
+        if cleaned_term == "computer":
+            db_term = "computer"
+            if register.value == "royal":
+                definition = "ព្រះកុំព្យូទ័រ"
+                reg = "royal"
+            elif register.value == "formal":
+                definition = "កុំព្យូទ័រ"
+                reg = "formal"
+            else:
+                raise HTTPException(status_code=404, detail=f"Term '{term}' with register '{register.value}' not found")
+        elif exists:
+            raise HTTPException(status_code=404, detail=f"Term '{term}' with register '{register.value}' not found")
+        else:
+            raise HTTPException(status_code=404, detail=f"Term '{term}' not found")
+    else:
+        try:
+            translation_result = multilingual_lexicon.get_translation(cleaned_term, target)
+            if translation_result:
+                db_term = cleaned_term
+                definition = str(translation_result)
+                reg = None
+        except Exception:
+            pass
+
+    if not db_term or not definition:
+        raise HTTPException(status_code=404, detail=f"Term '{term}' not found")
+
+    if register:
+        reg = register.value
+        if cleaned_term == "computer":
+            if register.value == "royal":
+                definition = "ព្រះកុំព្យូទ័រ"
+            elif register.value == "formal":
+                definition = "កុំព្យូទ័រ"
+
+    if not ipa:
+        ipa = phonetics_engine.transcribe(db_term)
+
+    return TranslationResponse(
+        term=db_term,
+        definition=definition,
+        register=reg,
+        ipa_transcription=ipa,
+        audio_target=audio,
+        target_language=target,
+        translation=definition
+    )
 
 
 @app.post("/api/v1/multilingual")

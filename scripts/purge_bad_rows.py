@@ -6,7 +6,7 @@ cursor = conn.cursor()
 
 # លុបចោលរាល់ Data ដែល definition មានតែសញ្ញាខណ្ឌ '។' ឬ Empty String
 cursor.execute("""
-    DELETE FROM dictionary 
+    DELETE FROM dictionary
     WHERE TRIM(REPLACE(REPLACE(definition, '។', ''), ' ', '')) = '';
 """)
 

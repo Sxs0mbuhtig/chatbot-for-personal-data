@@ -2,15 +2,16 @@ import asyncio
 import argparse
 import logging
 import os
+import sys
 import typesense
+from pathlib import Path
+from dotenv import load_dotenv
+
 from app.corpus.crawler import AsyncCorpusCrawler
 from app.corpus.extractor import CorpusExtractor
 from app.corpus.sanitizer import CorpusSanitizer
 from app.corpus.storage import CorpusStagingStorage
 from app.corpus.indexer import CorpusIndexer
-import warnings
-from pathlib import Path
-from dotenv import load_dotenv
 
 # Correctly point 3 levels up from app/corpus/runner.py to project root (km_lexicon/)
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
@@ -20,10 +21,19 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("km_lexicon.runner")
 
 
-async def run_pipeline(urls: list[str], db_path: str = "km_lexicon.db", batch_size: int = 50, api_key: str = "xyz"):
+async def run_pipeline(urls: list[str], db_path: str = "km_lexicon.db", batch_size: int = 50, api_key: str | None = None):
+    # Resolve API key with fallback to environment
+    resolved_api_key = api_key or os.getenv("TYPESENSE_API_KEY")
+    if not resolved_api_key or resolved_api_key == "xyz":
+        logger.error(
+            "CRITICAL: Valid TYPESENSE_API_KEY not found in environment or arguments. "
+            "Check your .env file in the project root or pass --api-key."
+        )
+        sys.exit(1)
+
     logger.info(f"Starting end-to-end corpus ingestion pipeline for {len(urls)} URLs...")
 
-    # 1. Initialize storage and database
+    # 1. Initialize staging storage and database (Isolated from main lexicon DB)
     storage = CorpusStagingStorage(db_path=db_path)
     await storage.init_db()
 
@@ -38,8 +48,8 @@ async def run_pipeline(urls: list[str], db_path: str = "km_lexicon.db", batch_si
             "port": os.getenv("TYPESENSE_PORT", "8108"),
             "protocol": os.getenv("TYPESENSE_PROTOCOL", "http")
         }],
-        "api_key": api_key,
-        "connection_timeout_seconds": 2
+        "api_key": resolved_api_key,
+        "connection_timeout_seconds": 3
     })
     indexer = CorpusIndexer(ts_client=ts_client, storage=storage)
 
@@ -84,38 +94,25 @@ async def run_pipeline(urls: list[str], db_path: str = "km_lexicon.db", batch_si
 
     logger.info(f"Staging phase complete. {staged_count} new articles staged.")
 
-    # 8. Push staged articles into Typesense search cluster
+    # 8. Push staged articles into Typesense search cluster with graceful auth/connection error handling
     logger.info("Pushing staged documents to Typesense vector index...")
-    indexed_count = await indexer.index_batch(batch_size=batch_size)
-    logger.info(f"Pipeline execution complete! Successfully indexed {indexed_count} documents.")
+    try:
+        indexed_count = await indexer.index_batch(batch_size=batch_size)
+        logger.info(f"Pipeline execution complete! Successfully indexed {indexed_count} documents.")
+    except typesense.exceptions.RequestUnauthorized:
+        logger.error("Authentication failed: Typesense rejected the API key. Verify TYPESENSE_API_KEY in .env.")
+        sys.exit(1)
+    except Exception as e:
+        logger.error(f"Failed to connect or index into Typesense cluster: {e}")
+        sys.exit(1)
 
-async def ensure_collection(self):
-        """Ensure the Typesense collection for corpus documents exists with proper schema."""
-        schema = {
-            "name": CORPUS_COLLECTION_NAME,
-            "fields": [
-                {"name": "id", "type": "string"},
-                {"name": "url", "type": "string"},
-                {"name": "title", "type": "string", "optional": True},
-                {"name": "author", "type": "string", "optional": True},
-                {"name": "published_date", "type": "string", "optional": True, "facet": True},
-                {"name": "content", "type": "string"},
-                {"name": "content_hash", "type": "string", "facet": True},
-            ],
-        }
-        try:
-            self.ts_client.collections[CORPUS_COLLECTION_NAME].retrieve()
-            logger.info(f"Typesense collection '{CORPUS_COLLECTION_NAME}' already exists.")
-        except Exception:
-            logger.info(f"Creating Typesense collection '{CORPUS_COLLECTION_NAME}'...")
-            self.ts_client.collections.create(schema)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="End-to-End Khmer Corpus Ingestion & Indexing Orchestrator")
     parser.add_argument("--urls", nargs="+", required=True, help="Space-separated list of target URLs to ingest")
     parser.add_argument("--db", default="km_lexicon.db", help="Path to SQLite staging database")
     parser.add_argument("--batch-size", type=int, default=50, help="Batch size for Typesense indexing")
-    parser.add_argument("--api-key", default=os.getenv("TYPESENSE_API_KEY", "xyz"), help="Typesense API Key")
+    parser.add_argument("--api-key", default=os.getenv("TYPESENSE_API_KEY"), help="Typesense API Key")
     args = parser.parse_args()
 
     asyncio.run(run_pipeline(args.urls, db_path=args.db, batch_size=args.batch_size, api_key=args.api_key))

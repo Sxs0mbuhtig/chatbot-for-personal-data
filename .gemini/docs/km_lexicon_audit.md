@@ -1,8 +1,8 @@
 # State of the Project: Khmer Lexicon (`km_lexicon`) Comprehensive Codebase Audit
 
-**Date**: September 14, 2026  
-**Auditor**: Lead Software Architect (NLP & Lexicography Specialist)  
-**Target Repository**: `km_lexicon` (`/home/sam_workstation/km_lexicon`)  
+**Date**: September 14, 2026
+**Auditor**: Lead Software Architect (NLP & Lexicography Specialist)
+**Target Repository**: `km_lexicon` (`/home/sam_workstation/km_lexicon`)
 **Status**: Completed (Read-Only Audit Phase)
 
 ---
@@ -214,7 +214,7 @@ CREATE VIRTUAL TABLE dict_fts USING fts5(
 `services/formatting.py` and `utils/formatting.py` contain almost identical copies of `clean_khmer()` and `format_document()`. Furthermore, `routers/search.py` re-defines `clean_khmer()` locally on lines 19–25.
 
 #### 3. Incomplete `requirements.txt`
-`requirements.txt` lists only 4 packages: `fastapi`, `uvicorn`, `unicodedata2`, `typesense`.  
+`requirements.txt` lists only 4 packages: `fastapi`, `uvicorn`, `unicodedata2`, `typesense`.
 It **omits** required dependencies used across the codebase: `rapidfuzz`, `requests`, `aiofiles`, and `khmernltk`. Attempting to run `khmer_engine.py`, `build_typos.py`, or `main.py` outside container environment fails with `ImportError`.
 
 ---
@@ -368,4 +368,3 @@ Before implementing new features, the following refactoring roadmap should be ex
 
 ---
 *Report generated automatically for `km_lexicon` project documentation.*
-

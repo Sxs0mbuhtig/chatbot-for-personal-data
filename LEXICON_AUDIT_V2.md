@@ -1,6 +1,6 @@
 # Comprehensive Lexicon Audit & Architecture V2 Report (`LEXICON_AUDIT_V2.md`)
-**Project:** `km_lexicon` — Advanced Khmer Language Digester & Intelligence Engine  
-**Audit Date:** September 22, 2026  
+**Project:** `km_lexicon` — Advanced Khmer Language Digester & Intelligence Engine
+**Audit Date:** September 22, 2026
 **Status:** Implementation, Pipeline Interworking & System Audit Complete
 
 ---

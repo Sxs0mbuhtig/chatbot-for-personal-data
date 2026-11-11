@@ -270,7 +270,7 @@ class LLMBatchCurator:
                     You are a Senior Khmer Computational Linguist and Lexicographer.
                     Analyze the unrecognized Khmer search query term '{term}'.
                     Contextual Register hints: {json.dumps(reg_meta, ensure_ascii=False)}
-                    
+
                     Produce a structured linguistic definition dictionary entry in Khmer.
                     """
                     response = self.rotator.generate_content(

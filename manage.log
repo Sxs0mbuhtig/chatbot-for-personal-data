@@ -17,16 +17,16 @@ Execution Host: root@Workstation-T7810
 [SECTION 3: COMPOSE TOPOLOGY & INTER-CONNECTIVITY]
 [2026-10-1791940222 08:10:22] [INFO] Analyzing docker-compose.yml for service linkage...
 [2026-10-1791940222 08:10:22] [SUCCESS] Auto-detected primary services in topology. Target API container name mapping verified.
- Container khmer_dict_api Stopping 
- Container khmer_dict_api Stopped 
- Container khmer_dict_api Removing 
- Container khmer_dict_api Removed 
- Container khmer_dict_typesense Stopping 
- Container khmer_dict_typesense Stopped 
- Container khmer_dict_typesense Removing 
- Container khmer_dict_typesense Removed 
- Network km_lexicon_default Removing 
- Network km_lexicon_default Removed 
+ Container khmer_dict_api Stopping
+ Container khmer_dict_api Stopped
+ Container khmer_dict_api Removing
+ Container khmer_dict_api Removed
+ Container khmer_dict_typesense Stopping
+ Container khmer_dict_typesense Stopped
+ Container khmer_dict_typesense Removing
+ Container khmer_dict_typesense Removed
+ Network km_lexicon_default Removing
+ Network km_lexicon_default Removed
 [2026-10-1791940229 08:10:29] [SUCCESS] Previous compose instances torn down cleanly.
 [2026-10-1791940229 08:10:29] [WARNING] Stale Typesense LOCK files found. Purging to prevent segmentation faults...
 [2026-10-1791940229 08:10:29] [SUCCESS] Typesense locks cleared.
@@ -37,7 +37,7 @@ Execution Host: root@Workstation-T7810
 
 [SECTION 5: BUILD & DEPLOYMENT EXECUTION]
 [2026-10-1791940229 08:10:29] [INFO] Rebuilding and deploying stack containers...
- Image km_lexicon-web Building 
+ Image km_lexicon-web Building
 #1 [internal] load local bake definitions
 #1 reading from stdin 510B done
 #1 DONE 0.0s
@@ -90,19 +90,19 @@ Execution Host: root@Workstation-T7810
 
 #13 resolving provenance for metadata file
 #13 DONE 0.0s
- Image km_lexicon-web Built 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Creating 
- Network km_lexicon_default Created 
- Network km_lexicon_default Created 
- Container khmer_dict_typesense Creating 
- Container khmer_dict_typesense Created 
- Container khmer_dict_api Creating 
- Container khmer_dict_api Created 
- Container khmer_dict_typesense Starting 
- Container khmer_dict_typesense Started 
- Container khmer_dict_api Starting 
- Container khmer_dict_api Started 
+ Image km_lexicon-web Built
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Creating
+ Network km_lexicon_default Created
+ Network km_lexicon_default Created
+ Container khmer_dict_typesense Creating
+ Container khmer_dict_typesense Created
+ Container khmer_dict_api Creating
+ Container khmer_dict_api Created
+ Container khmer_dict_typesense Starting
+ Container khmer_dict_typesense Started
+ Container khmer_dict_api Starting
+ Container khmer_dict_api Started
 [2026-10-1791940249 08:10:49] [SUCCESS] Containers built and deployed successfully.
 
 [SECTION 6: ENDPOINT HEALTH & INTER-OPERATIONALITY]

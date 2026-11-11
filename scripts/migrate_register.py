@@ -52,7 +52,7 @@ async def run_migration():
 
         # Add register column with check constraints for sociolinguistic tiers
         await db.execute(f"""
-            ALTER TABLE {target_table} ADD COLUMN register TEXT 
+            ALTER TABLE {target_table} ADD COLUMN register TEXT
             CHECK(register IN ('royal', 'monk', 'formal', 'colloquial', 'obsolete'))
         """)
 

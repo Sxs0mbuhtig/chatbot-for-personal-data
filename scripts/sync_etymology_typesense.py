@@ -30,7 +30,7 @@ def get_typesense_client() -> typesense.Client:
 
 async def fetch_dictionary_with_etymology(db_path: str):
     query = """
-    SELECT 
+    SELECT
         d.id,
         d.headword,
         d.norm_headword,

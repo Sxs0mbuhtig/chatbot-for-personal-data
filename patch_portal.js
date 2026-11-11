@@ -12,12 +12,12 @@ async function performSearch(overrideQuery) {
     try {
         const response = await fetch(`/api/v1/search?q=${encodeURIComponent(query)}`);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        
+
         const data = await response.json();
-        
+
         // Render results into page safely
         let html = `<h3>លទ្ធផលសម្រាប់: ${data.query}</h3>`;
-        
+
         if (data.educational_card) {
             html += `<div style="background:#f0f4f8; padding:10px; border-radius:5px; margin-bottom:15px;">
                 <strong>${data.educational_card.title_km}</strong> (${data.educational_card.register_label_km})<br/>

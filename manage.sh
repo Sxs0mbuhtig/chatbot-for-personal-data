@@ -44,7 +44,7 @@ log_action() {
     local message="$2"
     local timestamp
     timestamp=$(date '+%Y-%m-%d %H:%M:%S')
-    
+
     case "$status" in
         "INFO")
             echo -e "${BLUE}[INFO]${NC} $message"
@@ -88,7 +88,7 @@ check_daemon() {
 cleanup_orphans() {
     write_log_section "SECTION 2: RUNTIME SHIMS & ORPHANED PROCESS CLEANUP"
     log_action "INFO" "Scanning for locked container shims and orphan processes..."
-    
+
     # Force stop any lingering docker containers related to our project
     docker stop khmer_dict_api khmer_dict_typesense 2>/dev/null || true
     docker rm -f khmer_dict_api khmer_dict_typesense 2>/dev/null || true
@@ -146,7 +146,7 @@ try:
     cursor.execute('PRAGMA table_info(dictionary);')
     cols = [col[1] for col in cursor.fetchall()]
     conn.close()
-    
+
     required = ['headword', 'definition', 'norm_headword', 'pos']
     missing = [r for r in required if r not in cols]
     if missing:
@@ -171,7 +171,7 @@ verify_storage() {
     write_log_section "SECTION 4: STORAGE & DATABASE INTEGRITY"
     DB_FILE="chuon_nath_fts.db"
     chown "$USER:$USER" "$DB_FILE" 2>/dev/null || true
-    
+
     DB_CHECK_OUTPUT=$(python3 -c "
 import sqlite3, sys
 try:
@@ -203,7 +203,7 @@ rebuild_stack() {
     write_log_section "SECTION 5: BUILD & DEPLOYMENT EXECUTION"
     log_action "INFO" "Tearing down existing stack and purging volumes/orphans..."
     log_exec docker compose down -v --remove-orphans || true
-    
+
     log_action "INFO" "Rebuilding and deploying stack containers..."
     if log_exec docker compose up -d --build; then
         log_action "SUCCESS" "Containers built and deployed successfully."
@@ -248,7 +248,7 @@ reload_components() {
 
 check_health() {
     write_log_section "SECTION 6: ENDPOINT HEALTH & LINKAGE VERIFICATION"
-    
+
     echo -e "\n--- Docker Containers Status ---" >> "$LOG_FILE"
     log_exec docker compose ps
     docker compose ps
@@ -283,7 +283,7 @@ verify_interconnection() {
     fi
 
     log_action "INFO" "Testing live API resolution for sample query 'គម'..."
-    
+
     # Check live API response on main search route
     API_RESPONSE=$(curl -s "http://localhost:8000/search?q=%E1%9E%82%E1%9E%98" || true)
     if [ -z "$API_RESPONSE" ] || echo "$API_RESPONSE" | grep -q "Not Found"; then
