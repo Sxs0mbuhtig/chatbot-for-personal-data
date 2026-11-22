@@ -1,7 +1,21 @@
 [tool.pytest.ini_options]
-addopts = "--cov=. --cov-report=term-missing --cov-report=xml --cov-fail-under=75"
+testpaths = ["tests"]
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "session"
+addopts = "-v --cov=app --cov=routers --cov=services --cov-report=term-missing"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::UserWarning",
+    "ignore:.*SyncOverrides.*:Warning"
+]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == '__main__':",
+    "raise NotImplementedError"
+]
 
 [tool.coverage.run]
 omit = [

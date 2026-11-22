@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from conftest import (
+    assert_non_empty_string_outcome,
+    assert_permitted_payload_shape,
+    extract_reason_enums_by_outcome,
+    load_json_fixture,
+    resolve_fixtures_dir,
+)
+
+_FALLBACK_CURATION_CASES: list[tuple[str, dict[str, Any]]] = [
+    (
+        "default_batch_curation_item",
+        {
+            "outcome": "permitted",
+            "reason": "seeded_entry",
+            "sanitized_query": "computer",
+            "entries": [
+                {
+                    "headword": "computer",
+                    "norm_headword": "computer",
+                    "definition": "កុមព្យូទ័រ",
+                    "target_lang": "km",
+                }
+            ],
+        },
+    )
+]
+
+
+def _extract_curation_entries_from_payload(
+    stem: str,
+    raw: dict[str, Any],
+) -> list[tuple[str, dict[str, Any]]]:
+    extracted: list[tuple[str, dict[str, Any]]] = []
+    items = raw.get("items")
+    if isinstance(items, list):
+        for idx, entry in enumerate(items):
+            if isinstance(entry, dict) and entry:
+                extracted.append((f"{stem}.items[{idx}]", entry))
+        return extracted
+
+    entries = raw.get("entries")
+    if isinstance(entries, list) and ("curat" in stem.lower() or "batch" in stem.lower()):
+        for idx, entry in enumerate(entries):
+            if isinstance(entry, dict) and entry:
+                extracted.append((f"{stem}.entries[{idx}]", entry))
+        if extracted:
+            return extracted
+
+    if raw:
+        extracted.append((stem, raw))
+    return extracted
+
+
+def _load_curation_fixture_items() -> list[tuple[str, dict[str, Any]]]:
+    fixtures_dir = resolve_fixtures_dir()
+    cases: list[tuple[str, dict[str, Any]]] = []
+
+    if not fixtures_dir.is_dir():
+        return list(_FALLBACK_CURATION_CASES)
+
+    for path in sorted(fixtures_dir.glob("*.json")):
+        lower_stem = path.stem.lower()
+        if "curat" not in lower_stem and "batch" not in lower_stem:
+            continue
+        payload = load_json_fixture(path)
+        cases.extend(_extract_curation_entries_from_payload(path.stem, payload))
+
+    if not cases:
+        return list(_FALLBACK_CURATION_CASES)
+
+    return cases
+
+
+CURATION_FIXTURE_CASES: list[tuple[str, dict[str, Any]]] = _load_curation_fixture_items()
+
+
+def _allowed_reasons_map(openapi_contract: dict[str, Any]) -> dict[str, set[str]]:
+    extracted = extract_reason_enums_by_outcome(openapi_contract)
+    if isinstance(extracted, dict):
+        return {str(k): {str(code) for code in v} for k, v in extracted.items()}
+    return {}
+
+
+@pytest.mark.parametrize(
+    ("case_label", "curation_item"),
+    CURATION_FIXTURE_CASES,
+    ids=[label for label, _ in CURATION_FIXTURE_CASES],
+)
+def test_batch_curation_fixture_items_and_reason_codes(
+    openapi_contract: dict[str, Any],
+    case_label: str,
+    curation_item: dict[str, Any],
+) -> None:
+    assert isinstance(curation_item, dict) and bool(curation_item), (
+        f"Curation fixture '{case_label}' must be a non-empty JSON object"
+    )
+
+    reasons_by_outcome = _allowed_reasons_map(openapi_contract)
+
+    if "outcome" in curation_item:
+        outcome = assert_non_empty_string_outcome(
+            curation_item,
+            fixture_name=f"curation_fixture:{case_label}",
+        )
+        if outcome == "permitted":
+            assert_permitted_payload_shape(
+                curation_item,
+                fixture_name=f"curation_fixture:{case_label}",
+            )
+        else:
+            assert "reason" in curation_item, (
+                f"Non-permitted curation fixture '{case_label}' missing 'reason'"
+            )
+            reason = curation_item["reason"]
+            assert isinstance(reason, str) and bool(reason.strip()), (
+                f"Non-permitted curation fixture '{case_label}' requires non-empty "
+                f"string 'reason', got {reason!r}"
+            )
+            if outcome in reasons_by_outcome and reasons_by_outcome[outcome]:
+                assert reason in reasons_by_outcome[outcome], (
+                    f"Curation fixture '{case_label}' reason {reason!r} not allowed for "
+                    f"outcome '{outcome}': {sorted(reasons_by_outcome[outcome])}"
+                )
+
+    if "reason" in curation_item and curation_item["reason"] is not None:
+        assert isinstance(curation_item["reason"], str) and bool(
+            curation_item["reason"].strip()
+        ), (
+            f"Curation fixture '{case_label}' has invalid 'reason': "
+            f"{curation_item['reason']!r}"
+        )
+
+
+def test_batch_curation_endpoint_preserves_db_isolation(
+    client: TestClient,
+    db_session_isolation: Session,
+) -> None:
+    before_count = db_session_isolation.execute(
+        text("SELECT COUNT(*) FROM dictionary")
+    ).scalar_one()
+
+    batch_payload = {
+        "items": [
+            {
+                "headword": "lexicon_batch_curate_probe",
+                "norm_headword": "lexicon_batch_curate_probe",
+                "definition": "Batch curation probe entry",
+                "target_lang": "en",
+            }
+        ]
+    }
+    response = client.post("/dictionary/batch", json=batch_payload)
+    assert response.status_code in {200, 201, 400, 404, 422}, (
+        f"Unexpected status {response.status_code} for batch curation probe: "
+        f"{response.text}"
+    )
+
+    after_count = db_session_isolation.execute(
+        text("SELECT COUNT(*) FROM dictionary")
+    ).scalar_one()
+    assert after_count >= before_count

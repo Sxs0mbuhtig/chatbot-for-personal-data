@@ -23,34 +23,26 @@ from services.lexicon_aggregator import aggregate_entry_results
 try:
     from services.pos_mapper import resolve_dependent_entry
 except ImportError:
-
     def resolve_dependent_entry(term: str) -> Optional[Dict[str, Any]]:
         return None
-
 
 try:
     from services.lexicon_aggregator import get_lead_noun_context
 except ImportError:
-
     def get_lead_noun_context(term: str) -> Optional[Dict[str, Any]]:
         return None
-
 
 try:
     from khmer_normalizer import clean_khmer_text as normalize_khmer
 except ImportError:
-
     def normalize_khmer(text: str) -> str:
         return text
-
 
 try:
     from khmer_normalizer import sanitize_khmer_punctuation
 except ImportError:
-
     def sanitize_khmer_punctuation(text: str) -> str:
         return text
-
 
 # Optional Typesense Client Import with Failover Handling
 try:
@@ -305,7 +297,7 @@ def query_typesense(
 
 
 def query_sqlite_exact(term: str) -> Dict[str, Any]:
-    """Queries SQLite DB for exact headword or normalized headword matches and consolidates senses."""
+    """Queries SQLite DB with WAL pragmas for exact headword matches and consolidates senses."""
     if not os.path.exists(DB_PATH):
         logger.warning(f"Database file '{DB_PATH}' not found.")
         return {"exact_matches": []}
@@ -315,6 +307,8 @@ def query_sqlite_exact(term: str) -> Dict[str, Any]:
 
     try:
         conn = sqlite3.connect(DB_PATH, timeout=5.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         cursor = conn.cursor()
 
         cursor.execute(
@@ -378,13 +372,15 @@ def query_sqlite_exact(term: str) -> Dict[str, Any]:
 
 
 def query_compound_terms(prefix_term: str, limit: int = 15) -> List[Dict[str, Any]]:
-    """Retrieves compound words starting with target prefix."""
+    """Retrieves compound words starting with target prefix using WAL connections."""
     if not os.path.exists(DB_PATH) or len(prefix_term) < 1:
         return []
 
     conn = None
     try:
         conn = sqlite3.connect(DB_PATH, timeout=5.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         cursor = conn.cursor()
 
         query_pattern = f"{prefix_term}%"
@@ -432,20 +428,6 @@ def query_compound_terms(prefix_term: str, limit: int = 15) -> List[Dict[str, An
     finally:
         if conn:
             conn.close()
-
-
-def resolve_bound_descriptors(
-    term: str, exact_matches: list
-) -> Optional[Dict[str, Any]]:
-    """Detects bound descriptors and attaches primary lead noun context."""
-    bound_relations = {
-        "កង": {
-            "lead_noun": "នំ",
-            "full_term": "នំកង",
-            "description": "ប្រភេទនំប្រពៃណីខ្មែរធ្វើពីម្សៅដំណើប លញ់ជារាងកង បំពងខ្លាញ់ ជ្រលក់ទឹកស្ករត្នោតរំងាស់ និងរ៉ាយល្ងសពីលើ",
-        }
-    }
-    return bound_relations.get(term)
 
 
 @router.get("/search", response_model=SearchResponse)

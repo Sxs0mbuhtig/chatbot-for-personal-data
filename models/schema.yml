@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: regional_cognates_validated
+    description: "Validated cross-regional cognate matrix mapping universal English anchors to Khmer, Thai, Lao, and Vietnamese equivalents with completeness classifications."
+    columns:
+      - name: id
+        description: "Primary key identifier."
+        tests:
+          - unique
+          - not_null
+
+      - name: english_anchor
+        description: "Universal English semantic anchor term."
+        tests:
+          - not_null
+
+      - name: kh_lemma
+        description: "Khmer target lemma."
+
+      - name: th_lemma
+        description: "Thai target lemma."
+
+      - name: lo_lemma
+        description: "Lao target lemma."
+
+      - name: vi_lemma
+        description: "Vietnamese target lemma."
+
+      - name: cognate_type
+        description: "Etymological classification of the cognate relationship."
+        tests:
+          - accepted_values:
+              values: ['loanword', 'inherited', 'calque', 'semantic_parallel']
+
+      - name: confidence_score
+        description: "Confidence weight assigned to the cognate alignment."
+        tests:
+          - not_null
+
+      - name: cognate_completeness
+        description: "Classification of cross-linguistic coverage across all four target languages."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['complete_quadlingual', 'partial_regional', 'isolated_anchor']

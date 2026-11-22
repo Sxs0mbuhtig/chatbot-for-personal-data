@@ -18,3 +18,6 @@ unmatched_queries.json
 missing_lexicon_audit.log
 missing_lexicon_audit.log
 missing_lexicon_audit.log
+logs/
+*.log
+target/

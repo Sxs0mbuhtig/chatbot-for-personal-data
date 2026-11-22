@@ -1,0 +1,3693 @@
+{
+  "khmer_engine.py": {
+    "imports": [
+      "khmernltk",
+      "unicodedata2",
+      "typing",
+      "re",
+      "rapidfuzz"
+    ],
+    "calls": [
+      "normalize",
+      "tokenize_compound",
+      "startswith",
+      "word_tokenize",
+      "strip",
+      "get",
+      "print",
+      "IntelligentKhmerSearch",
+      "KhmerNormalizer",
+      "append",
+      "extract",
+      "split",
+      "query",
+      "sub",
+      "clean"
+    ]
+  },
+  "build_fts_db.py": {
+    "imports": [
+      "unicodedata2",
+      "os",
+      "json",
+      "khmer_engine",
+      "re",
+      "sqlite3"
+    ],
+    "calls": [
+      "get",
+      "commit",
+      "enumerate",
+      "remove",
+      "sub",
+      "print",
+      "len",
+      "connect",
+      "normalize",
+      "load",
+      "close",
+      "open",
+      "strip",
+      "cursor",
+      "append",
+      "exists",
+      "clean_khmer_unicode",
+      "build_full_fts",
+      "execute",
+      "executemany"
+    ]
+  },
+  "ingest_omnisense.py": {
+    "imports": [
+      "unicodedata2",
+      "os",
+      "json",
+      "typesense",
+      "re"
+    ],
+    "calls": [
+      "delete",
+      "get",
+      "str",
+      "enumerate",
+      "sub",
+      "print",
+      "len",
+      "normalize",
+      "load",
+      "import_",
+      "clean_khmer",
+      "create",
+      "Client",
+      "open",
+      "startswith",
+      "strip",
+      "append",
+      "exists",
+      "extract_roots",
+      "load_chuon_nath"
+    ]
+  },
+  "khmer_normalizer.py": {
+    "imports": [
+      "unicodedata2",
+      "re"
+    ],
+    "calls": [
+      "compile",
+      "add",
+      "endswith",
+      "reorder_khmer_syllable_components",
+      "sub",
+      "len",
+      "set",
+      "chr",
+      "normalize",
+      "list",
+      "replace",
+      "strip",
+      "range",
+      "append",
+      "update",
+      "span",
+      "group",
+      "finditer",
+      "items",
+      "findall",
+      "normalize_khmer_unicode",
+      "clean_khmer_text",
+      "any",
+      "join"
+    ]
+  },
+  "process_unmatched_logs.py": {
+    "imports": [
+      "google.genai",
+      "asyncio",
+      "os",
+      "json",
+      "sys",
+      "typing",
+      "collections",
+      "app.config",
+      "hashlib",
+      "google"
+    ],
+    "calls": [
+      "dirname",
+      "process_unmatched_logs",
+      "get",
+      "makedirs",
+      "str",
+      "run",
+      "print",
+      "len",
+      "hexdigest",
+      "load",
+      "Counter",
+      "abspath",
+      "insert",
+      "dump",
+      "Client",
+      "loads",
+      "aggregate_unmatched_queries",
+      "open",
+      "encode",
+      "strip",
+      "getenv",
+      "append",
+      "generate_content",
+      "exists",
+      "items",
+      "generate_gemini_candidate_entry",
+      "GenerateContentConfig",
+      "sha256",
+      "isinstance",
+      "join"
+    ]
+  },
+  "merge_candidates.py": {
+    "imports": [
+      "json"
+    ],
+    "calls": [
+      "open",
+      "load",
+      "append",
+      "dump",
+      "print",
+      "len"
+    ]
+  },
+  "query_telemetry.py": {
+    "imports": [
+      "json",
+      "datetime",
+      "hashlib",
+      "os"
+    ],
+    "calls": [
+      "hexdigest",
+      "open",
+      "_load_json",
+      "load",
+      "log_query",
+      "encode",
+      "hash_user_ip",
+      "now",
+      "isoformat",
+      "_save_json",
+      "sha256",
+      "append",
+      "exists",
+      "dump"
+    ]
+  },
+  "query_router.py": {
+    "imports": [
+      "requests"
+    ],
+    "calls": [
+      "json",
+      "strip",
+      "get"
+    ]
+  },
+  "build_typos.py": {
+    "imports": [
+      "json",
+      "collections",
+      "rapidfuzz",
+      "unicodedata"
+    ],
+    "calls": [
+      "normalize_khmer",
+      "open",
+      "normalize",
+      "load",
+      "round",
+      "main",
+      "extractOne",
+      "strip",
+      "get",
+      "Counter",
+      "dump",
+      "items",
+      "print",
+      "len",
+      "loads"
+    ]
+  },
+  "sync_aeo_feedback.py": {
+    "imports": [
+      "services.lexicon",
+      "json",
+      "time",
+      "os"
+    ],
+    "calls": [
+      "open",
+      "load",
+      "process_unmatched_telemetry",
+      "time",
+      "get",
+      "exists",
+      "int",
+      "dump",
+      "values",
+      "print",
+      "len",
+      "upsert"
+    ]
+  },
+  "cleanup_json.py": {
+    "imports": [
+      "os",
+      "json",
+      "time",
+      "datetime",
+      "services.lexicon"
+    ],
+    "calls": [
+      "open",
+      "load",
+      "time",
+      "now",
+      "isoformat",
+      "exists",
+      "dump",
+      "int",
+      "print",
+      "upsert"
+    ]
+  },
+  "typesense_ext.py": {
+    "imports": [
+      "time",
+      "services.lexicon"
+    ],
+    "calls": [
+      "time",
+      "print",
+      "int",
+      "upsert"
+    ]
+  },
+  "km_expressive_engine.py": {
+    "imports": [
+      "unicodedata2",
+      "json",
+      "time",
+      "typing",
+      "re"
+    ],
+    "calls": [
+      "add",
+      "get",
+      "int",
+      "strip_lek_to",
+      "sub",
+      "print",
+      "set",
+      "len",
+      "normalize",
+      "digest_input",
+      "list",
+      "replace",
+      "dumps",
+      "min",
+      "search",
+      "strip",
+      "time",
+      "append",
+      "findall",
+      "build_typesense_payload",
+      "clean_text",
+      "KhmerExpressiveEngine",
+      "detect_register_and_etymology",
+      "generate_phonetic_variants"
+    ]
+  },
+  "km_lexicon_typesense_ingest.py": {
+    "imports": [
+      "json",
+      "requests"
+    ],
+    "calls": [
+      "print",
+      "json",
+      "post",
+      "dumps"
+    ]
+  },
+  "km_lexicon_batch_processing_script.py": {
+    "imports": [
+      "urllib.error",
+      "json",
+      "logging",
+      "urllib.request"
+    ],
+    "calls": [
+      "process_batch",
+      "Request",
+      "warning",
+      "encode",
+      "query_local_mcp_pool",
+      "read",
+      "basicConfig",
+      "get",
+      "decode",
+      "urlopen",
+      "error",
+      "ingest_to_typesense",
+      "format",
+      "dumps",
+      "info",
+      "loads"
+    ]
+  },
+  "root_origin_taxonomy_test.py": {
+    "imports": [
+      "dotenv",
+      "requests",
+      "os"
+    ],
+    "calls": [
+      "getenv",
+      "post",
+      "load_dotenv",
+      "print"
+    ]
+  },
+  "test_index.py": {
+    "imports": [
+      "requests"
+    ],
+    "calls": [
+      "post",
+      "print",
+      "len"
+    ]
+  },
+  "index_typesense.py": {
+    "imports": [
+      "json",
+      "khmer_normalizer",
+      "typesense",
+      "os"
+    ],
+    "calls": [
+      "delete",
+      "get",
+      "str",
+      "extend",
+      "enumerate",
+      "int",
+      "print",
+      "len",
+      "load",
+      "import_",
+      "create",
+      "Client",
+      "upsert",
+      "open",
+      "normalize_khmer_orthography",
+      "strip",
+      "getenv",
+      "append",
+      "bool",
+      "exists",
+      "ensure_schema_exists",
+      "retrieve",
+      "register_khmer_synonyms",
+      "populate_typesense"
+    ]
+  },
+  "audit_search_batch.py": {
+    "imports": [
+      "time",
+      "httpx",
+      "asyncio"
+    ],
+    "calls": [
+      "AsyncClient",
+      "json",
+      "get",
+      "gather",
+      "str",
+      "run_batch",
+      "perf_counter",
+      "run",
+      "fetch_term",
+      "print",
+      "len"
+    ]
+  },
+  "search_typesense_for_headword.py": {
+    "imports": [
+      "dotenv",
+      "typesense",
+      "os"
+    ],
+    "calls": [
+      "load_dotenv",
+      "search",
+      "getenv",
+      "get",
+      "print",
+      "Client"
+    ]
+  },
+  "parser_pipeline.py": {
+    "imports": [
+      "json",
+      "re",
+      "requests"
+    ],
+    "calls": [
+      "parse_khmer_lexicon",
+      "query_ollama",
+      "validate_parse",
+      "json",
+      "get",
+      "query_cloud_api",
+      "post",
+      "isinstance",
+      "print",
+      "dumps",
+      "loads"
+    ]
+  },
+  "search_router.py": {
+    "imports": [
+      "json",
+      "khmer_normalizer",
+      "typesense"
+    ],
+    "calls": [
+      "trigger_genai_analysis",
+      "search",
+      "normalize_khmer_orthography",
+      "get"
+    ]
+  },
+  "chaos_and_validation_gate_stress_test.py": {
+    "imports": [
+      "app.corpus.data_validation_gate_engine"
+    ],
+    "calls": [
+      "DataValidationGate",
+      "validate_batch_records",
+      "len"
+    ]
+  },
+  "ingest_typesense.py": {
+    "imports": [
+      "unicodedata",
+      "pathlib",
+      "os",
+      "json",
+      "dotenv",
+      "typesense",
+      "re"
+    ],
+    "calls": [
+      "delete",
+      "Path",
+      "get",
+      "str",
+      "enumerate",
+      "split",
+      "sub",
+      "print",
+      "len",
+      "normalize",
+      "load",
+      "main",
+      "import_",
+      "clean_khmer",
+      "FileNotFoundError",
+      "replace",
+      "Client",
+      "create",
+      "loads",
+      "open",
+      "strip",
+      "read_text",
+      "getenv",
+      "range",
+      "append",
+      "exists",
+      "resolve",
+      "load_dotenv",
+      "retrieve"
+    ]
+  },
+  "main.py": {
+    "imports": [
+      "services.multilingual_lexicon",
+      "enum",
+      "os",
+      "asyncio",
+      "aiosqlite",
+      "dotenv",
+      "typing",
+      "routers.admin",
+      "app.phonetics",
+      "fastapi.responses",
+      "contextlib",
+      "pathlib",
+      "app.corpus.system_worker_daemon",
+      "fastapi.middleware.cors",
+      "unittest.mock",
+      "app.corpus.db_config",
+      "routers.search",
+      "app.corpus.durable_corpus_worker",
+      "warnings",
+      "routers",
+      "app.corpus.metrics",
+      "logging",
+      "fastapi.staticfiles",
+      "app.schemas",
+      "fastapi"
+    ],
+    "calls": [
+      "initialize",
+      "Path",
+      "get_all_translations",
+      "run_probes",
+      "FastAPI",
+      "add_middleware",
+      "get",
+      "str",
+      "filterwarnings",
+      "FileResponse",
+      "Depends",
+      "include_router",
+      "CorpusQueueMetrics",
+      "TranslationResponse",
+      "transcribe",
+      "SystemWorkerDaemon",
+      "cancel",
+      "HTTPException",
+      "get_configured_aiosqlite_connection",
+      "fetchone",
+      "DurableCorpusWorker",
+      "strip",
+      "basicConfig",
+      "getenv",
+      "StaticFiles",
+      "append",
+      "MultilingualLexiconService",
+      "exists",
+      "resolve",
+      "mount",
+      "export_prometheus_metrics",
+      "lower",
+      "get_translation",
+      "info",
+      "load_dotenv",
+      "HealthChecker",
+      "getLogger",
+      "Response",
+      "execute",
+      "post",
+      "AsyncMock"
+    ]
+  },
+  "query_ecosys_db.py": {
+    "imports": [
+      "os",
+      "sqlite3"
+    ],
+    "calls": [
+      "fetchall",
+      "close",
+      "cursor",
+      "execute",
+      "exists",
+      "print",
+      "connect"
+    ]
+  },
+  "inspect_databases.py": {
+    "imports": [
+      "pathlib",
+      "sqlite3",
+      "os"
+    ],
+    "calls": [
+      "cwd",
+      "fetchall",
+      "relative_to",
+      "close",
+      "inspect_all_local_databases",
+      "glob",
+      "is_relative_to",
+      "splitlines",
+      "sorted",
+      "cursor",
+      "upper",
+      "execute",
+      "len",
+      "list",
+      "print",
+      "set",
+      "connect",
+      "join"
+    ]
+  },
+  "audit_db_references.py": {
+    "imports": [
+      "pathlib",
+      "os",
+      "ast",
+      "typing",
+      "re"
+    ],
+    "calls": [
+      "parse",
+      "compile",
+      "add",
+      "str",
+      "print",
+      "glob",
+      "len",
+      "set",
+      "sorted",
+      "list",
+      "relative_to",
+      "audit_ecosystem",
+      "read_text",
+      "visit",
+      "append",
+      "generic_visit",
+      "items",
+      "findall",
+      "lower",
+      "cwd",
+      "_extract_sql_tables",
+      "DatabaseEcosystemAuditor",
+      "_extract_tables_from_node",
+      "isinstance",
+      "any",
+      "join"
+    ]
+  },
+  "ecosystem_mapper.py": {
+    "imports": [
+      "pathlib",
+      "ast",
+      "json"
+    ],
+    "calls": [
+      "parse",
+      "Path",
+      "relative_to",
+      "DependencyAnalyzer",
+      "glob",
+      "add",
+      "read_text",
+      "visit",
+      "str",
+      "generic_visit",
+      "write_text",
+      "isinstance",
+      "list",
+      "scan_ecosystem",
+      "print",
+      "set",
+      "dumps"
+    ]
+  },
+  "app/config.py": {
+    "imports": [
+      "pydantic_settings",
+      "os"
+    ],
+    "calls": [
+      "Settings",
+      "SettingsConfigDict"
+    ]
+  },
+  "app/phonetics.py": {
+    "imports": [
+      "typing"
+    ],
+    "calls": [
+      "append",
+      "len",
+      "KhmerPhoneticsEngine",
+      "join"
+    ]
+  },
+  "app/schemas.py": {
+    "imports": [
+      "typing",
+      "pydantic",
+      "enum",
+      "warnings"
+    ],
+    "calls": [
+      "filterwarnings",
+      "ConfigDict"
+    ]
+  },
+  "app/__init__.py": {
+    "imports": [],
+    "calls": []
+  },
+  "routers/etymology.py": {
+    "imports": [
+      "os",
+      "typing",
+      "services.etymology_service",
+      "pydantic",
+      "fastapi"
+    ],
+    "calls": [
+      "Path",
+      "HTTPException",
+      "insert_etymology_edge",
+      "APIRouter",
+      "getenv",
+      "get",
+      "insert_etymological_root",
+      "str",
+      "post",
+      "trace_etymology_lineage",
+      "Field"
+    ]
+  },
+  "routers/events.py": {
+    "imports": [
+      "logging",
+      "pydantic",
+      "fastapi"
+    ],
+    "calls": [
+      "APIRouter",
+      "hasattr",
+      "trigger_wake",
+      "getLogger",
+      "str",
+      "post",
+      "error",
+      "HTTPException"
+    ]
+  },
+  "routers/__init__.py": {
+    "imports": [],
+    "calls": []
+  },
+  "routers/admin.py": {
+    "imports": [
+      "services.telemetry",
+      "os",
+      "services.batch_evaluator",
+      "time",
+      "services.lexicon",
+      "services.expressive_engine",
+      "typing",
+      "logging",
+      "typesense",
+      "sqlite3",
+      "pydantic",
+      "fastapi"
+    ],
+    "calls": [
+      "clear_processed_queries",
+      "get",
+      "commit",
+      "str",
+      "int",
+      "warning",
+      "len",
+      "connect",
+      "APIRouter",
+      "HTTPException",
+      "Client",
+      "upsert",
+      "CurationResponse",
+      "evaluate_batch",
+      "time",
+      "getenv",
+      "cursor",
+      "append",
+      "error",
+      "get_top_unresolved_queries",
+      "exists",
+      "Field",
+      "Query",
+      "getLogger",
+      "build_typesense_payload",
+      "execute",
+      "post",
+      "isinstance",
+      "join"
+    ]
+  },
+  "routers/cognates.py": {
+    "imports": [
+      "warnings",
+      "os",
+      "dotenv",
+      "typing",
+      "logging",
+      "typesense",
+      "pydantic",
+      "fastapi"
+    ],
+    "calls": [
+      "startswith",
+      "load_dotenv",
+      "search",
+      "APIRouter",
+      "getenv",
+      "getLogger",
+      "Query",
+      "get",
+      "append",
+      "filterwarnings",
+      "CognateHit",
+      "len",
+      "split",
+      "error",
+      "CognateSearchResponse",
+      "replace",
+      "Client",
+      "join"
+    ]
+  },
+  "routers/search.py": {
+    "imports": [
+      "services.pos_mapper",
+      "services.linguistic_engine",
+      "os",
+      "services.batch_evaluator",
+      "json",
+      "khmer_normalizer",
+      "services.lexicon_aggregator",
+      "services.expressive_engine",
+      "services.composite_etymology_engine",
+      "services.predictive_engine",
+      "typing",
+      "logging",
+      "datetime",
+      "typesense",
+      "re",
+      "sqlite3",
+      "schemas.search",
+      "fastapi"
+    ],
+    "calls": [
+      "parse_khmer_linguistics",
+      "format_numbered_definitions",
+      "add",
+      "get",
+      "endswith",
+      "str",
+      "build_educational_card",
+      "enumerate",
+      "split",
+      "query_sqlite_exact",
+      "sub",
+      "warning",
+      "len",
+      "set",
+      "connect",
+      "normalize_khmer",
+      "resolve_pos_label",
+      "hash",
+      "close",
+      "APIRouter",
+      "EducationalCard",
+      "sorted",
+      "log_undefined_term",
+      "HTTPException",
+      "list",
+      "isinstance",
+      "Client",
+      "query_typesense",
+      "loads",
+      "open",
+      "startswith",
+      "fetchall",
+      "consolidate_headword_entries",
+      "search",
+      "strip",
+      "getenv",
+      "cursor",
+      "write",
+      "append",
+      "error",
+      "items",
+      "exists",
+      "query_compound_terms",
+      "SearchResponse",
+      "now",
+      "isoformat",
+      "getLogger",
+      "sanitize_khmer_punctuation",
+      "Query",
+      "execute",
+      "abs",
+      "join"
+    ]
+  },
+  "routers/ingestion.py": {
+    "imports": [
+      "pathlib",
+      "os",
+      "dotenv",
+      "pydantic",
+      "fastapi"
+    ],
+    "calls": [
+      "Path",
+      "load_dotenv",
+      "APIRouter",
+      "getenv",
+      "getattr",
+      "post",
+      "HTTPException",
+      "resolve",
+      "process_payload"
+    ]
+  },
+  "schemas/__init__.py": {
+    "imports": [
+      "schemas.search"
+    ],
+    "calls": []
+  },
+  "schemas/linguistics.py": {
+    "imports": [
+      "typing",
+      "pydantic"
+    ],
+    "calls": [
+      "Field"
+    ]
+  },
+  "schemas/search.py": {
+    "imports": [
+      "typing",
+      "pydantic"
+    ],
+    "calls": [
+      "Field",
+      "ConfigDict"
+    ]
+  },
+  "schemas/etymology.py": {
+    "imports": [
+      "typing",
+      "pydantic"
+    ],
+    "calls": [
+      "ConfigDict"
+    ]
+  },
+  "scripts/fix_blank_definitions.py": {
+    "imports": [
+      "typing",
+      "re"
+    ],
+    "calls": [
+      "list",
+      "strip",
+      "get",
+      "values",
+      "sub"
+    ]
+  },
+  "scripts/setup_typesense_schema.py": {
+    "imports": [
+      "sys",
+      "typesense",
+      "app.config",
+      "os"
+    ],
+    "calls": [
+      "delete",
+      "dirname",
+      "upsert",
+      "retrieve",
+      "get_schema_definition",
+      "abspath",
+      "insert",
+      "setup_typesense_collection",
+      "get_typesense_client",
+      "print",
+      "create",
+      "Client",
+      "join"
+    ]
+  },
+  "scripts/update_typesense_schema.py": {
+    "imports": [],
+    "calls": []
+  },
+  "scripts/recreate_collection.py": {
+    "imports": [
+      "dotenv",
+      "json",
+      "typesense",
+      "os"
+    ],
+    "calls": [
+      "delete",
+      "open",
+      "load",
+      "load_dotenv",
+      "getenv",
+      "recreate_collection",
+      "print",
+      "create",
+      "Client"
+    ]
+  },
+  "scripts/extract_chuon_nath_etymology.py": {
+    "imports": [
+      "os",
+      "re",
+      "sqlite3"
+    ],
+    "calls": [
+      "lower",
+      "fetchone",
+      "fetchall",
+      "close",
+      "search",
+      "strip",
+      "getenv",
+      "cursor",
+      "commit",
+      "execute",
+      "extract_etymologies",
+      "group",
+      "print",
+      "connect"
+    ]
+  },
+  "scripts/inspect_typesense_doc.py": {
+    "imports": [
+      "dotenv",
+      "typesense",
+      "os"
+    ],
+    "calls": [
+      "load_dotenv",
+      "search",
+      "getenv",
+      "retrieve",
+      "get",
+      "inspect_collection",
+      "print",
+      "len",
+      "Client"
+    ]
+  },
+  "scripts/debug_typesense_doc.py": {
+    "imports": [
+      "dotenv",
+      "typesense",
+      "os"
+    ],
+    "calls": [
+      "load_dotenv",
+      "search",
+      "getenv",
+      "get",
+      "retrieve",
+      "print",
+      "Client",
+      "debug_document"
+    ]
+  },
+  "scripts/migrate_phonetics.py": {
+    "imports": [
+      "sys",
+      "pathlib",
+      "sqlite3"
+    ],
+    "calls": [
+      "Path",
+      "fetchall",
+      "close",
+      "migrate",
+      "rollback",
+      "cursor",
+      "commit",
+      "exit",
+      "execute",
+      "exists",
+      "print",
+      "connect"
+    ]
+  },
+  "scripts/migrate_register.py": {
+    "imports": [
+      "os",
+      "aiosqlite",
+      "asyncio"
+    ],
+    "calls": [
+      "fetchall",
+      "getenv",
+      "commit",
+      "execute",
+      "run_migration",
+      "exists",
+      "run",
+      "print",
+      "connect"
+    ]
+  },
+  "scripts/purge_bad_rows.py": {
+    "imports": [
+      "sqlite3"
+    ],
+    "calls": [
+      "close",
+      "commit",
+      "cursor",
+      "execute",
+      "print",
+      "connect"
+    ]
+  },
+  "scripts/seed_etymology_data.py": {
+    "imports": [
+      "os",
+      "sqlite3"
+    ],
+    "calls": [
+      "fetchall",
+      "close",
+      "getenv",
+      "cursor",
+      "commit",
+      "seed_etymology",
+      "execute",
+      "print",
+      "connect"
+    ]
+  },
+  "scripts/sync_etymology_typesense.py": {
+    "imports": [
+      "asyncio",
+      "os",
+      "json",
+      "aiosqlite",
+      "dotenv",
+      "typesense"
+    ],
+    "calls": [
+      "get",
+      "str",
+      "int",
+      "split",
+      "run",
+      "print",
+      "len",
+      "connect",
+      "import_",
+      "fetch_dictionary_with_etymology",
+      "dumps",
+      "Client",
+      "min",
+      "to_thread",
+      "fetchall",
+      "getenv",
+      "range",
+      "append",
+      "exists",
+      "get_typesense_client",
+      "sync_etymology_data",
+      "sum",
+      "load_dotenv",
+      "execute",
+      "isinstance",
+      "join"
+    ]
+  },
+  "scripts/verify_automated_db_engineer_phase_1.py": {
+    "imports": [
+      "app.corpus.closed_loop_agent",
+      "app.corpus.metadata_profiler",
+      "asyncio",
+      "app.corpus.fsm_wired_editor_in_chief",
+      "logging",
+      "app.corpus.data_validation_gate_engine"
+    ],
+    "calls": [
+      "run_with_self_healing",
+      "EditorInChiefFSM",
+      "inspect_schema",
+      "DataValidationGate",
+      "ClosedLoopAgent",
+      "basicConfig",
+      "getLogger",
+      "run",
+      "len",
+      "run_verification",
+      "validate_profile",
+      "DatabaseMetadataProfiler",
+      "validate_batch_records",
+      "info"
+    ]
+  },
+  "scripts/sync_dbt_to_typesense.py": {
+    "imports": [
+      "pathlib",
+      "os",
+      "requests",
+      "json",
+      "dotenv",
+      "logging",
+      "sqlite3",
+      "subprocess"
+    ],
+    "calls": [
+      "Path",
+      "get",
+      "raise_for_status",
+      "int",
+      "run",
+      "connect",
+      "close",
+      "FileNotFoundError",
+      "dumps",
+      "loads",
+      "fetchall",
+      "float",
+      "strip",
+      "read_text",
+      "basicConfig",
+      "getenv",
+      "cursor",
+      "append",
+      "exists",
+      "error",
+      "resolve",
+      "ensure_collection_exists",
+      "info",
+      "load_dotenv",
+      "getLogger",
+      "post",
+      "execute",
+      "sync_dbt_to_typesense",
+      "join"
+    ]
+  },
+  "scripts/sandbox_worker_loop.py": {
+    "imports": [
+      "pathlib",
+      "app.corpus.closed_loop_agent",
+      "app.corpus.metadata_profiler",
+      "asyncio",
+      "app.corpus.fsm_wired_editor_in_chief",
+      "sys",
+      "typing",
+      "logging",
+      "app.corpus.data_validation_gate_engine",
+      "subprocess"
+    ],
+    "calls": [
+      "Path",
+      "run_with_self_healing",
+      "str",
+      "extend",
+      "run",
+      "warning",
+      "EditorInChiefFSM",
+      "DataValidationGate",
+      "inspect_schema",
+      "ClosedLoopAgent",
+      "basicConfig",
+      "verify_sandbox_environment",
+      "exists",
+      "error",
+      "validate_profile",
+      "resolve",
+      "DatabaseMetadataProfiler",
+      "validate_batch_records",
+      "info",
+      "SandboxWorkerLoop",
+      "execute_sandbox_migration",
+      "getLogger",
+      "run_end_to_end_cycle",
+      "join"
+    ]
+  },
+  "scripts/verify_typesense.py": {
+    "imports": [
+      "dotenv",
+      "typesense",
+      "os"
+    ],
+    "calls": [
+      "load_dotenv",
+      "search",
+      "getenv",
+      "get",
+      "test_search",
+      "print",
+      "len",
+      "Client"
+    ]
+  },
+  "scripts/migrate_regional_cognates.py": {
+    "imports": [
+      "sys",
+      "pathlib",
+      "logging",
+      "sqlite3"
+    ],
+    "calls": [
+      "Path",
+      "close",
+      "info",
+      "basicConfig",
+      "rollback",
+      "getLogger",
+      "commit",
+      "execute",
+      "exit",
+      "run_migration",
+      "exists",
+      "configure_sync_sqlite_connection",
+      "error",
+      "warning",
+      "connect",
+      "executemany"
+    ]
+  },
+  "services/__init__.py": {
+    "imports": [],
+    "calls": []
+  },
+  "services/composite_etymology_engine.py": {
+    "imports": [
+      "os",
+      "khmer_normalizer",
+      "typing",
+      "re",
+      "sqlite3",
+      "pydantic"
+    ],
+    "calls": [
+      "_split_into_graphemes",
+      "extract_echo_roots",
+      "get",
+      "_check_db_exact",
+      "ComponentBreakdown",
+      "analyze_morphology",
+      "generate_orthographic_alignment",
+      "len",
+      "connect",
+      "decompose_composite",
+      "CompositeEtymologyResult",
+      "close",
+      "classify_compound_structure",
+      "OrthographicAlignmentNotes",
+      "insert",
+      "KhmerCompositeEtymologyEngine",
+      "min",
+      "fetchone",
+      "search",
+      "strip",
+      "detect_loanword_etymology",
+      "ConfigDict",
+      "segment_bimm",
+      "cursor",
+      "range",
+      "append",
+      "exists",
+      "items",
+      "group",
+      "findall",
+      "MorphologicalBreakdown",
+      "Field",
+      "sum",
+      "execute",
+      "clean_khmer_text",
+      "LoanwordEtymology",
+      "join"
+    ]
+  },
+  "services/domain_knowledge.py": {
+    "imports": [
+      "typing"
+    ],
+    "calls": [
+      "get"
+    ]
+  },
+  "services/expressive_engine.py": {
+    "imports": [
+      "unicodedata2",
+      "json",
+      "time",
+      "khmer_normalizer",
+      "typing",
+      "re",
+      "pydantic"
+    ],
+    "calls": [
+      "extract_echo_roots",
+      "LinguisticContext",
+      "add",
+      "get",
+      "build_linguistic_context",
+      "int",
+      "strip_lek_to",
+      "RegisterAnalysis",
+      "remove",
+      "sub",
+      "len",
+      "is_invalid_definition",
+      "set",
+      "ExpressiveDigestionResult",
+      "insert",
+      "list",
+      "replace",
+      "min",
+      "search",
+      "strip",
+      "get_independent_vowel_variants",
+      "time",
+      "ConfigDict",
+      "append",
+      "Field",
+      "clean_text",
+      "clean_khmer_text",
+      "KhmerExpressiveEngine",
+      "sanitize_definition",
+      "detect_register_and_etymology",
+      "generate_phonetic_variants"
+    ]
+  },
+  "services/formatting.py": {
+    "imports": [
+      "unicodedata2",
+      "re",
+      "urllib.parse"
+    ],
+    "calls": [
+      "normalize",
+      "strip",
+      "get",
+      "bool",
+      "sub",
+      "unquote"
+    ]
+  },
+  "services/indexer.py": {
+    "imports": [
+      "json"
+    ],
+    "calls": [
+      "add",
+      "get",
+      "append",
+      "list",
+      "dumps",
+      "set",
+      "join"
+    ]
+  },
+  "services/lexicon.py": {
+    "imports": [
+      "os",
+      "typing",
+      "services.llm_client",
+      "logging",
+      "typesense",
+      "math",
+      "re",
+      "app.config",
+      "utils.formatting",
+      "hashlib"
+    ],
+    "calls": [
+      "compile",
+      "ord",
+      "get",
+      "str",
+      "match",
+      "print",
+      "len",
+      "digest",
+      "format_document",
+      "Client",
+      "startswith",
+      "encode",
+      "sqrt",
+      "search",
+      "range",
+      "fetch_word",
+      "append",
+      "items",
+      "sin",
+      "sum",
+      "round",
+      "_sha256_embedding",
+      "getLogger",
+      "sha256",
+      "generate_embedding",
+      "debug",
+      "join"
+    ]
+  },
+  "services/lexicon_aggregator.py": {
+    "imports": [
+      "typing",
+      "re",
+      "services.domain_knowledge"
+    ],
+    "calls": [
+      "get",
+      "append",
+      "extend",
+      "get_domain_context",
+      "any"
+    ]
+  },
+  "services/linguistic_engine.py": {
+    "imports": [
+      "typing",
+      "re"
+    ],
+    "calls": [
+      "findall",
+      "any",
+      "generate_ipa_phonetics",
+      "get"
+    ]
+  },
+  "services/llm_client.py": {
+    "imports": [
+      "os",
+      "time",
+      "typing",
+      "logging",
+      "math",
+      "google"
+    ],
+    "calls": [
+      "sleep",
+      "_get_client",
+      "get",
+      "str",
+      "_load_keys",
+      "split",
+      "warning",
+      "len",
+      "_is_rate_limit_error",
+      "getattr",
+      "Client",
+      "sqrt",
+      "strip",
+      "range",
+      "generate_content",
+      "error",
+      "RuntimeError",
+      "sum",
+      "round",
+      "embed_content",
+      "getLogger",
+      "GeminiKeyRotator",
+      "_normalize_and_resize",
+      "rotate",
+      "type"
+    ]
+  },
+  "services/pos_mapper.py": {
+    "imports": [],
+    "calls": [
+      "strip",
+      "lower",
+      "get"
+    ]
+  },
+  "services/predictive_engine.py": {
+    "imports": [
+      "os",
+      "khmer_normalizer",
+      "services.expressive_engine",
+      "typing",
+      "re",
+      "sqlite3",
+      "pydantic"
+    ],
+    "calls": [
+      "CandidateSuggestion",
+      "_grapheme_levenshtein",
+      "_query_prefix_matches",
+      "len",
+      "connect",
+      "close",
+      "sorted",
+      "KhmerPredictiveEngine",
+      "min",
+      "fetchall",
+      "strip",
+      "ConfigDict",
+      "cursor",
+      "range",
+      "exists",
+      "values",
+      "findall",
+      "Field",
+      "max",
+      "execute",
+      "clean_khmer_text",
+      "generate_phonetic_variants"
+    ]
+  },
+  "services/telemetry.py": {
+    "imports": [
+      "asyncio",
+      "services.batch_evaluator",
+      "json",
+      "redis",
+      "typing",
+      "logging",
+      "redis.asyncio",
+      "datetime",
+      "pydantic"
+    ],
+    "calls": [
+      "delete",
+      "sleep",
+      "hset",
+      "pop",
+      "zrem",
+      "get",
+      "hgetall",
+      "int",
+      "enumerate",
+      "warning",
+      "len",
+      "get_redis_client",
+      "zincrby",
+      "ping",
+      "sorted",
+      "dumps",
+      "loads",
+      "ConfigDict",
+      "append",
+      "items",
+      "get_top_unresolved_queries",
+      "_curate_single_term",
+      "Field",
+      "TelemetryManager",
+      "zrevrange",
+      "Redis",
+      "now",
+      "isoformat",
+      "getLogger"
+    ]
+  },
+  "services/typesense_schema.py": {
+    "imports": [
+      "typesense"
+    ],
+    "calls": [
+      "delete",
+      "reindex_schema",
+      "print",
+      "create",
+      "Client"
+    ]
+  },
+  "services/multilingual_lexicon.py": {
+    "imports": [
+      "typing",
+      "pydantic"
+    ],
+    "calls": [
+      "strip",
+      "get",
+      "items",
+      "values",
+      "lower"
+    ]
+  },
+  "services/batch_evaluator.py": {
+    "imports": [
+      "services.telemetry",
+      "os",
+      "asyncio",
+      "json",
+      "services.expressive_engine",
+      "typing",
+      "services.llm_client",
+      "datetime",
+      "pydantic"
+    ],
+    "calls": [
+      "_load_json",
+      "BatchTelemetryEvaluator",
+      "sleep",
+      "get",
+      "BatchEvaluationReport",
+      "rotate_key",
+      "str",
+      "enumerate",
+      "print",
+      "len",
+      "load",
+      "_save_json",
+      "getattr",
+      "UnmatchedQueryRecord",
+      "digest_input",
+      "dump",
+      "dumps",
+      "KhmerLinguisticEntry",
+      "open",
+      "ConfigDict",
+      "range",
+      "write",
+      "append",
+      "generate_content",
+      "exists",
+      "get_top_unresolved_queries",
+      "values",
+      "_curate_single_term",
+      "lower",
+      "Field",
+      "LLMBatchCurator",
+      "TelemetryPayload",
+      "sort",
+      "HistoricalContext",
+      "model_dump",
+      "now",
+      "isoformat",
+      "GeminiKeyRotator",
+      "join"
+    ]
+  },
+  "services/etymology_service.py": {
+    "imports": [
+      "typing",
+      "aiosqlite"
+    ],
+    "calls": [
+      "fetchall",
+      "commit",
+      "execute",
+      "ValueError",
+      "dict",
+      "connect"
+    ]
+  },
+  "tests/test_bimm_segmenter.py": {
+    "imports": [
+      "pytest",
+      "services.composite_etymology_engine"
+    ],
+    "calls": [
+      "analyze_term",
+      "segment_bimm",
+      "hasattr",
+      "KhmerCompositeEtymologyEngine",
+      "isinstance",
+      "len",
+      "join"
+    ]
+  },
+  "tests/test_expressive_engine.py": {
+    "imports": [
+      "main",
+      "pytest",
+      "services.batch_evaluator",
+      "khmer_normalizer",
+      "services.expressive_engine",
+      "unittest.mock",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "BatchTelemetryEvaluator",
+      "evaluate_batch",
+      "extract_echo_roots",
+      "json",
+      "patch",
+      "get_independent_vowel_variants",
+      "get",
+      "str",
+      "digest_input",
+      "KhmerExpressiveEngine",
+      "queue_unmatched_query",
+      "len",
+      "TestClient",
+      "count_khmer_graphemes"
+    ]
+  },
+  "tests/test_key_rotation.py": {
+    "imports": [
+      "unittest.mock",
+      "services.batch_evaluator",
+      "services.llm_client",
+      "pytest"
+    ],
+    "calls": [
+      "object",
+      "_make_generic_error",
+      "raises",
+      "_make_mock_client",
+      "delenv",
+      "hasattr",
+      "ResourceExhaustedError",
+      "Exception",
+      "MagicMock",
+      "_is_rate_limit_error",
+      "GeminiKeyRotator",
+      "_load_keys",
+      "setenv",
+      "generate_content",
+      "_make_rate_limit_error",
+      "LLMBatchCurator",
+      "rotate"
+    ]
+  },
+  "tests/test_khmer_processing.py": {
+    "imports": [
+      "pytest",
+      "khmer_normalizer",
+      "query_telemetry",
+      "scripts.setup_typesense_schema",
+      "routers.search"
+    ],
+    "calls": [
+      "normalize_khmer_orthography",
+      "hash_user_ip",
+      "get_schema_definition",
+      "generate_jsonld_defined_term",
+      "clean_khmer_text",
+      "isinstance",
+      "len",
+      "normalize_khmer_unicode",
+      "count_khmer_graphemes"
+    ]
+  },
+  "tests/test_phase2_telemetry.py": {
+    "imports": [
+      "main",
+      "pytest",
+      "asyncio",
+      "services.telemetry",
+      "services.batch_evaluator",
+      "fakeredis.aioredis",
+      "routers.admin",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "evaluate_batch",
+      "TelemetryManager",
+      "FakeRedis",
+      "record_unresolved_query",
+      "json",
+      "clear_processed_queries",
+      "get",
+      "post",
+      "get_top_unresolved_queries",
+      "isinstance",
+      "LLMBatchCurator",
+      "len",
+      "TestClient"
+    ]
+  },
+  "tests/test_phase3_hybrid_ui.py": {
+    "imports": [
+      "pytest",
+      "main",
+      "asyncio",
+      "services.telemetry",
+      "services.llm_client",
+      "anyio",
+      "services",
+      "unittest.mock",
+      "services.lexicon",
+      "schemas.search",
+      "fastapi.testclient",
+      "routers.search"
+    ],
+    "calls": [
+      "json",
+      "get",
+      "build_educational_card",
+      "Exception",
+      "len",
+      "object",
+      "assert_called_once_with",
+      "vector_search",
+      "EducationalCard",
+      "TestClient",
+      "startswith",
+      "patch",
+      "generate_content",
+      "MagicMock",
+      "all",
+      "RuntimeError",
+      "model_dump",
+      "TelemetryManager",
+      "_sha256_embedding",
+      "run_curation_batch",
+      "generate_embedding",
+      "GeminiKeyRotator",
+      "assert_called_with",
+      "isinstance",
+      "AsyncMock"
+    ]
+  },
+  "tests/test_predictive_and_etymology.py": {
+    "imports": [
+      "pathlib",
+      "pytest",
+      "main",
+      "os",
+      "services.composite_etymology_engine",
+      "services.predictive_engine",
+      "sqlite3",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "analyze_term",
+      "fixture",
+      "close",
+      "json",
+      "getenv",
+      "hasattr",
+      "cursor",
+      "commit",
+      "KhmerPredictiveEngine",
+      "get",
+      "execute",
+      "len",
+      "generate_suggestions",
+      "_grapheme_levenshtein",
+      "any",
+      "isinstance",
+      "TestClient",
+      "connect"
+    ]
+  },
+  "tests/test_punctuation_and_sorting.py": {
+    "imports": [
+      "khmer_normalizer",
+      "fastapi.testclient",
+      "pytest",
+      "main"
+    ],
+    "calls": [
+      "startswith",
+      "json",
+      "add",
+      "get",
+      "sanitize_khmer_punctuation",
+      "all",
+      "range",
+      "len",
+      "isinstance",
+      "set",
+      "TestClient",
+      "endswith"
+    ]
+  },
+  "tests/test_concurrency_load.py": {
+    "imports": [
+      "main",
+      "httpx",
+      "pytest",
+      "asyncio"
+    ],
+    "calls": [
+      "AsyncClient",
+      "ASGITransport",
+      "json",
+      "get",
+      "gather",
+      "range",
+      "append",
+      "len"
+    ]
+  },
+  "tests/test_async_search.py": {
+    "imports": [
+      "httpx",
+      "main",
+      "pytest",
+      "asyncio",
+      "unittest.mock"
+    ],
+    "calls": [
+      "AsyncClient",
+      "ASGITransport",
+      "json",
+      "patch",
+      "get",
+      "gather"
+    ]
+  },
+  "tests/test_domain_knowledge.py": {
+    "imports": [
+      "services",
+      "pytest"
+    ],
+    "calls": [
+      "dir",
+      "startswith",
+      "getattr",
+      "callable",
+      "attr"
+    ]
+  },
+  "tests/test_pos_mapper.py": {
+    "imports": [
+      "services",
+      "pytest"
+    ],
+    "calls": [
+      "dir",
+      "startswith",
+      "getattr",
+      "callable",
+      "attr"
+    ]
+  },
+  "tests/test_lexicon_aggregator.py": {
+    "imports": [
+      "services.lexicon_aggregator",
+      "inspect",
+      "pytest"
+    ],
+    "calls": [
+      "startswith",
+      "getmembers",
+      "func",
+      "cls",
+      "signature",
+      "len",
+      "method"
+    ]
+  },
+  "tests/test_multilingual_lexicon.py": {
+    "imports": [
+      "services.multilingual_lexicon",
+      "pytest"
+    ],
+    "calls": [
+      "get_all_translations",
+      "get_translation",
+      "add_entry",
+      "MultilingualLexiconService"
+    ]
+  },
+  "tests/test_multilingual_router.py": {
+    "imports": [
+      "main",
+      "pytest",
+      "os",
+      "sys",
+      "sqlite3",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "fixture",
+      "close",
+      "json",
+      "getenv",
+      "hasattr",
+      "commit",
+      "cursor",
+      "setattr",
+      "execute",
+      "post",
+      "items",
+      "list",
+      "TestClient",
+      "connect"
+    ]
+  },
+  "tests/test_predictive_engine.py": {
+    "imports": [
+      "sqlite3",
+      "pytest",
+      "services.predictive_engine",
+      "os"
+    ],
+    "calls": [
+      "close",
+      "commit",
+      "cursor",
+      "str",
+      "KhmerPredictiveEngine",
+      "execute",
+      "_grapheme_levenshtein",
+      "generate_suggestions",
+      "_query_prefix_matches",
+      "any",
+      "isinstance",
+      "connect",
+      "executemany"
+    ]
+  },
+  "tests/test_etymology.py": {
+    "imports": [
+      "main",
+      "pytest",
+      "os",
+      "routers.etymology",
+      "sqlite3",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "executescript",
+      "fixture",
+      "close",
+      "json",
+      "get",
+      "cursor",
+      "commit",
+      "getattr",
+      "post",
+      "exists",
+      "remove",
+      "len",
+      "TestClient",
+      "connect"
+    ]
+  },
+  "tests/test_corpus.py": {
+    "imports": [
+      "httpx",
+      "pytest",
+      "app.corpus.extractor",
+      "app.corpus.sanitizer",
+      "app.corpus.crawler"
+    ],
+    "calls": [
+      "fetch_page",
+      "AsyncClient",
+      "normalize_text",
+      "compute_hash",
+      "CorpusExtractor",
+      "Response",
+      "AsyncCorpusCrawler",
+      "extract",
+      "MockTransport",
+      "len"
+    ]
+  },
+  "tests/test_corpus_storage.py": {
+    "imports": [
+      "app.corpus.storage",
+      "pytest",
+      "app.corpus.sanitizer",
+      "os"
+    ],
+    "calls": [
+      "get_articles_by_status",
+      "fixture",
+      "upsert_article",
+      "CorpusStagingStorage",
+      "len",
+      "exists",
+      "compute_hash",
+      "remove",
+      "init_db",
+      "update_status"
+    ]
+  },
+  "tests/test_corpus_indexer.py": {
+    "imports": [
+      "app.corpus.indexer",
+      "pytest",
+      "os",
+      "unittest.mock",
+      "app.corpus.storage"
+    ],
+    "calls": [
+      "get_articles_by_status",
+      "assert_called_once",
+      "fixture",
+      "upsert_article",
+      "index_batch",
+      "CorpusIndexer",
+      "CorpusStagingStorage",
+      "MagicMock",
+      "len",
+      "exists",
+      "remove",
+      "init_db"
+    ]
+  },
+  "tests/test_webhooks.py": {
+    "imports": [
+      "main",
+      "pytest",
+      "routers",
+      "unittest.mock",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "object",
+      "json",
+      "post",
+      "assert_awaited_once_with",
+      "AsyncMock",
+      "TestClient"
+    ]
+  },
+  "tests/test_main_api.py": {
+    "imports": [
+      "main",
+      "pytest",
+      "os",
+      "sys",
+      "sqlite3",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "fixture",
+      "close",
+      "json",
+      "getenv",
+      "hasattr",
+      "commit",
+      "cursor",
+      "get",
+      "setattr",
+      "execute",
+      "items",
+      "isinstance",
+      "list",
+      "lower",
+      "TestClient",
+      "connect"
+    ]
+  },
+  "tests/test_multilingual_async.py": {
+    "imports": [
+      "pathlib",
+      "httpx",
+      "pytest",
+      "main",
+      "os",
+      "dotenv"
+    ],
+    "calls": [
+      "Path",
+      "AsyncClient",
+      "load_dotenv",
+      "ASGITransport",
+      "json",
+      "getenv",
+      "post",
+      "resolve",
+      "lower",
+      "len",
+      "setdefault"
+    ]
+  },
+  "tests/test_typesense_search.py": {
+    "imports": [
+      "pathlib",
+      "warnings",
+      "app.repositories.lexicon_repository",
+      "pytest"
+    ],
+    "calls": [
+      "Path",
+      "parametrize",
+      "filterwarnings",
+      "search_entries",
+      "resolve",
+      "len",
+      "MockLexiconRepository"
+    ]
+  },
+  "tests/conftest.py": {
+    "imports": [
+      "pathlib",
+      "pytest",
+      "main",
+      "os",
+      "dotenv",
+      "sqlalchemy.pool",
+      "sqlalchemy.orm",
+      "sqlalchemy",
+      "database",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "Path",
+      "fixture",
+      "clear",
+      "hasattr",
+      "str",
+      "remove",
+      "connect",
+      "sessionmaker",
+      "close",
+      "rollback",
+      "getenv",
+      "text",
+      "exists",
+      "resolve",
+      "create_engine",
+      "load_dotenv",
+      "execute",
+      "begin",
+      "TestingSessionLocal"
+    ]
+  },
+  "tests/test_main.py": {
+    "imports": [
+      "pathlib",
+      "pytest",
+      "main",
+      "os",
+      "dotenv",
+      "sqlite3",
+      "database",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "Path",
+      "clear",
+      "fixture",
+      "json",
+      "get",
+      "hasattr",
+      "commit",
+      "str",
+      "remove",
+      "connect",
+      "close",
+      "TestClient",
+      "getenv",
+      "cursor",
+      "exists",
+      "resolve",
+      "load_dotenv",
+      "execute",
+      "post"
+    ]
+  },
+  "tests/test_registers.py": {
+    "imports": [
+      "pathlib",
+      "pytest",
+      "main",
+      "os",
+      "dotenv",
+      "sqlite3",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "load_dotenv",
+      "fixture",
+      "json",
+      "get",
+      "connect",
+      "commit",
+      "setattr",
+      "execute",
+      "exists",
+      "remove",
+      "TestClient",
+      "setdefault"
+    ]
+  },
+  "tests/test_unicode_edge_cases.py": {
+    "imports": [
+      "unicodedata",
+      "pytest",
+      "warnings",
+      "main",
+      "unittest.mock",
+      "fastapi.testclient"
+    ],
+    "calls": [
+      "normalize",
+      "json",
+      "get",
+      "filterwarnings",
+      "isinstance",
+      "AsyncMock",
+      "len",
+      "TestClient"
+    ]
+  },
+  "tests/test_cognates_integration.py": {
+    "imports": [
+      "main",
+      "fastapi.testclient",
+      "pytest"
+    ],
+    "calls": [
+      "json",
+      "parametrize",
+      "TestClient",
+      "get"
+    ]
+  },
+  "tests/test_etymology_integration.py": {
+    "imports": [
+      "main",
+      "fastapi.testclient",
+      "pytest"
+    ],
+    "calls": [
+      "json",
+      "TestClient",
+      "get"
+    ]
+  },
+  "tests/test_idempotency.py": {
+    "imports": [
+      "app.corpus.idempotency",
+      "pytest_asyncio",
+      "pytest",
+      "os"
+    ],
+    "calls": [
+      "check_and_register",
+      "exists",
+      "compute_hash",
+      "remove",
+      "len",
+      "init_ledger",
+      "IngestionLedger"
+    ]
+  },
+  "tests/test_backup_manager.py": {
+    "imports": [
+      "app.corpus.backup_manager",
+      "os",
+      "pytest",
+      "sqlite3"
+    ],
+    "calls": [
+      "fetchone",
+      "close",
+      "create_backup",
+      "rollback",
+      "SQLiteBackupManager",
+      "commit",
+      "execute",
+      "exists",
+      "remove",
+      "connect"
+    ]
+  },
+  "tests/test_system_worker_daemon.py": {
+    "imports": [
+      "typing",
+      "logging",
+      "app.corpus.backup_manager",
+      "asyncio"
+    ],
+    "calls": [
+      "sleep",
+      "clear",
+      "set",
+      "run_cycle",
+      "rollback",
+      "Event",
+      "wait",
+      "inspect_schema",
+      "CorpusValidator",
+      "SQLiteBackupManager",
+      "run_dbt_transformation",
+      "run_typesense_sync",
+      "error",
+      "SchemaProfiler",
+      "validate_profile",
+      "create_backup",
+      "info",
+      "getLogger",
+      "wait_for",
+      "run_pytest_health_check",
+      "ValueError"
+    ]
+  },
+  "tests/test_backup_manager_edge_cases.py": {
+    "imports": [
+      "app.corpus.backup_manager",
+      "pytest"
+    ],
+    "calls": [
+      "str",
+      "rollback",
+      "create_backup",
+      "SQLiteBackupManager"
+    ]
+  },
+  "tests/test_corpus_worker_rollback.py": {
+    "imports": [
+      "app.corpus.durable_corpus_worker",
+      "pytest_asyncio",
+      "pytest",
+      "os"
+    ],
+    "calls": [
+      "process_batch_with_safety",
+      "initialize",
+      "DurableCorpusWorker",
+      "raises",
+      "exists",
+      "remove",
+      "process_payload"
+    ]
+  },
+  "tests/test_corpus_safety_comprehensive.py": {
+    "imports": [
+      "app.corpus.durable_corpus_worker",
+      "pytest",
+      "os",
+      "pytest_asyncio",
+      "unittest.mock",
+      "sqlite3",
+      "app.corpus.backup_manager"
+    ],
+    "calls": [
+      "process_batch_with_safety",
+      "initialize",
+      "object",
+      "DurableCorpusWorker",
+      "raises",
+      "patch",
+      "rollback",
+      "SQLiteBackupManager",
+      "str",
+      "Exception",
+      "exists",
+      "write_text",
+      "remove",
+      "PermissionError",
+      "process_payload",
+      "create_backup"
+    ]
+  },
+  "tests/test_circuit_breaker.py": {
+    "imports": [
+      "unittest.mock",
+      "app.corpus.circuit_breaker",
+      "pytest",
+      "asyncio"
+    ],
+    "calls": [
+      "sleep",
+      "raises",
+      "allow_request",
+      "assert_called_once_with",
+      "Exception",
+      "execute",
+      "MagicMock",
+      "TypesenseCircuitBreaker",
+      "AsyncMock",
+      "len"
+    ]
+  },
+  "tests/test_asyncio_semaphore.py": {
+    "imports": [
+      "pytest",
+      "asyncio",
+      "app.utils.asyncio_semaphore",
+      "logging",
+      "logging.handlers",
+      "unittest.mock"
+    ],
+    "calls": [
+      "start_monitoring",
+      "addHandler",
+      "sleep",
+      "setLevel",
+      "patch",
+      "stop_monitoring",
+      "read_text",
+      "AdaptiveConcurrencyController",
+      "str",
+      "MagicMock",
+      "exists",
+      "concurrency",
+      "RotatingFileHandler",
+      "flush"
+    ]
+  },
+  "tests/test_search_contract.py": {
+    "imports": [
+      "pytest",
+      "app.contracts.search_contract"
+    ],
+    "calls": [
+      "validate_search_response_contract"
+    ]
+  },
+  "utils/__init__.py": {
+    "imports": [],
+    "calls": []
+  },
+  "utils/formatting.py": {
+    "imports": [
+      "unicodedata2",
+      "re",
+      "urllib.parse"
+    ],
+    "calls": [
+      "normalize",
+      "strip",
+      "get",
+      "bool",
+      "isinstance",
+      "sub",
+      "unquote"
+    ]
+  },
+  "db/init_db.py": {
+    "imports": [
+      "sqlite3"
+    ],
+    "calls": [
+      "executescript",
+      "commit",
+      "cursor"
+    ]
+  },
+  "alembic/env.py": {
+    "imports": [
+      "logging.config",
+      "alembic",
+      "app.corpus.db_config",
+      "sqlalchemy"
+    ],
+    "calls": [
+      "engine_from_config",
+      "get_section",
+      "begin_transaction",
+      "fileConfig",
+      "configure",
+      "hasattr",
+      "connect",
+      "get_main_option",
+      "is_offline_mode",
+      "run_migrations"
+    ]
+  },
+  "app/services/decomposer.py": {
+    "imports": [
+      "re"
+    ],
+    "calls": [
+      "startswith",
+      "len",
+      "items"
+    ]
+  },
+  "app/services/linguistic_analysis_service.py": {
+    "imports": [
+      "typing",
+      "pydantic"
+    ],
+    "calls": [
+      "strip",
+      "lower",
+      "Field",
+      "LinguisticAnalysisResult",
+      "LinguisticVariant"
+    ]
+  },
+  "app/corpus/crawler.py": {
+    "imports": [
+      "httpx",
+      "asyncio",
+      "random",
+      "typing",
+      "logging",
+      "urllib.parse"
+    ],
+    "calls": [
+      "AsyncClient",
+      "sleep",
+      "Lock",
+      "get",
+      "warning",
+      "choice",
+      "get_event_loop",
+      "list",
+      "DomainRateLimiter",
+      "wait",
+      "time",
+      "_get_lock",
+      "error",
+      "Semaphore",
+      "info",
+      "gather",
+      "getLogger",
+      "uniform",
+      "urlparse",
+      "fetch_page"
+    ]
+  },
+  "app/corpus/sanitizer.py": {
+    "imports": [
+      "unicodedata",
+      "logging",
+      "re",
+      "hashlib"
+    ],
+    "calls": [
+      "hexdigest",
+      "normalize",
+      "startswith",
+      "normalize_text",
+      "encode",
+      "strip",
+      "getLogger",
+      "splitlines",
+      "sha256",
+      "append",
+      "sub",
+      "category",
+      "join"
+    ]
+  },
+  "app/corpus/extractor.py": {
+    "imports": [
+      "typing",
+      "logging",
+      "selectolax.lexbor"
+    ],
+    "calls": [
+      "LexborHTMLParser",
+      "strip",
+      "get",
+      "getLogger",
+      "text",
+      "css",
+      "decompose",
+      "css_first",
+      "join"
+    ]
+  },
+  "app/corpus/storage.py": {
+    "imports": [
+      "typing",
+      "logging",
+      "aiosqlite"
+    ],
+    "calls": [
+      "fetchone",
+      "fetchall",
+      "getLogger",
+      "commit",
+      "connect",
+      "str",
+      "execute",
+      "error",
+      "dict",
+      "info"
+    ]
+  },
+  "app/corpus/runner.py": {
+    "imports": [
+      "pathlib",
+      "app.corpus.indexer",
+      "os",
+      "asyncio",
+      "argparse",
+      "app.corpus.extractor",
+      "sys",
+      "dotenv",
+      "logging",
+      "typesense",
+      "app.corpus.sanitizer",
+      "app.corpus.storage",
+      "app.corpus.crawler"
+    ],
+    "calls": [
+      "Path",
+      "add_argument",
+      "get",
+      "CorpusExtractor",
+      "compute_hash",
+      "run",
+      "warning",
+      "len",
+      "normalize_text",
+      "CorpusIndexer",
+      "AsyncCorpusCrawler",
+      "ArgumentParser",
+      "crawl_batch",
+      "init_db",
+      "Client",
+      "upsert_article",
+      "index_batch",
+      "basicConfig",
+      "getenv",
+      "CorpusStagingStorage",
+      "exit",
+      "error",
+      "resolve",
+      "run_pipeline",
+      "info",
+      "parse_args",
+      "load_dotenv",
+      "getLogger",
+      "extract"
+    ]
+  },
+  "app/corpus/indexer.py": {
+    "imports": [
+      "app.corpus.storage",
+      "typing",
+      "logging",
+      "typesense"
+    ],
+    "calls": [
+      "get_articles_by_status",
+      "retrieve",
+      "getLogger",
+      "ensure_collection",
+      "str",
+      "append",
+      "import_",
+      "len",
+      "error",
+      "create",
+      "info",
+      "update_status"
+    ]
+  },
+  "app/corpus/watcher.py": {
+    "imports": [
+      "pathlib",
+      "app.corpus.indexer",
+      "os",
+      "asyncio",
+      "app.corpus.extractor",
+      "sys",
+      "dotenv",
+      "logging",
+      "typesense",
+      "app.corpus.sanitizer",
+      "app.corpus.storage",
+      "app.corpus.crawler"
+    ],
+    "calls": [
+      "initialize",
+      "Path",
+      "sleep",
+      "get",
+      "CorpusExtractor",
+      "CorpusWatcherDaemon",
+      "compute_hash",
+      "run",
+      "normalize_text",
+      "CorpusIndexer",
+      "ensure_collection",
+      "AsyncCorpusCrawler",
+      "crawl_batch",
+      "init_db",
+      "Client",
+      "upsert_article",
+      "index_batch",
+      "basicConfig",
+      "getenv",
+      "CorpusStagingStorage",
+      "error",
+      "resolve",
+      "info",
+      "load_dotenv",
+      "process_queue",
+      "getLogger",
+      "ValueError",
+      "extract"
+    ]
+  },
+  "app/corpus/dlq_manager.py": {
+    "imports": [
+      "sys",
+      "pathlib",
+      "argparse",
+      "sqlite3"
+    ],
+    "calls": [
+      "add_subparsers",
+      "add_argument",
+      "cmd_retry",
+      "commit",
+      "str",
+      "cmd_purge",
+      "cmd_inspect",
+      "print",
+      "len",
+      "connect",
+      "main",
+      "close",
+      "add_parser",
+      "ArgumentParser",
+      "fetchall",
+      "cursor",
+      "get_connection",
+      "exit",
+      "parse_args",
+      "execute",
+      "add_mutually_exclusive_group"
+    ]
+  },
+  "app/corpus/metrics.py": {
+    "imports": [
+      "pathlib",
+      "asyncio",
+      "time",
+      "aiosqlite",
+      "logging",
+      "typesense"
+    ],
+    "calls": [
+      "sum",
+      "get_queue_depths",
+      "Path",
+      "fetchone",
+      "fetchall",
+      "check_typesense",
+      "pop",
+      "get",
+      "getLogger",
+      "is_healthy",
+      "append",
+      "execute",
+      "exists",
+      "error",
+      "len",
+      "check_sqlite",
+      "connect",
+      "join"
+    ]
+  },
+  "app/corpus/closed_loop_agent.py": {
+    "imports": [
+      "requests",
+      "json",
+      "traceback",
+      "typing",
+      "logging"
+    ],
+    "calls": [
+      "format_exc",
+      "RuntimeError",
+      "exec",
+      "json",
+      "strip",
+      "ClosedLoopAgent",
+      "basicConfig",
+      "get",
+      "getLogger",
+      "raise_for_status",
+      "range",
+      "post",
+      "error",
+      "_fetch_llm_patch",
+      "print",
+      "split",
+      "info"
+    ]
+  },
+  "app/corpus/copilot_cli.py": {
+    "imports": [
+      "pathlib",
+      "requests",
+      "json",
+      "argparse",
+      "sys"
+    ],
+    "calls": [
+      "parse_args",
+      "lower",
+      "Path",
+      "add_argument",
+      "main",
+      "json",
+      "strip",
+      "get",
+      "generate_artifact",
+      "raise_for_status",
+      "input",
+      "post",
+      "exit",
+      "ArgumentParser",
+      "mkdir",
+      "split",
+      "write_text",
+      "print"
+    ]
+  },
+  "app/corpus/system_worker_daemon_old.py": {
+    "imports": [
+      "pathlib",
+      "app.corpus.closed_loop_agent",
+      "app.corpus.metadata_profiler",
+      "asyncio",
+      "app.corpus.fsm_wired_editor_in_chief",
+      "sys",
+      "typing",
+      "logging",
+      "app.corpus.data_validation_gate_engine",
+      "subprocess"
+    ],
+    "calls": [
+      "Path",
+      "run_with_self_healing",
+      "sleep",
+      "str",
+      "communicate",
+      "run",
+      "warning",
+      "run_cycle",
+      "_health_check_loop",
+      "_polling_loop",
+      "SystemWorkerDaemon",
+      "EditorInChiefFSM",
+      "DataValidationGate",
+      "inspect_schema",
+      "ClosedLoopAgent",
+      "basicConfig",
+      "run_dbt_transformation",
+      "create_subprocess_exec",
+      "error",
+      "resolve",
+      "DatabaseMetadataProfiler",
+      "validate_profile",
+      "validate_batch_records",
+      "info",
+      "gather",
+      "getLogger",
+      "run_pytest_health_check",
+      "decode",
+      "start_background_loop"
+    ]
+  },
+  "app/corpus/notifications.py": {
+    "imports": [
+      "smtplib",
+      "logging",
+      "email.message"
+    ],
+    "calls": [
+      "getLogger",
+      "login",
+      "EmailMessage",
+      "SMTP_SSL",
+      "error",
+      "set_content",
+      "send_message",
+      "info"
+    ]
+  },
+  "app/corpus/system_worker_daemon.py": {
+    "imports": [
+      "pathlib",
+      "app.corpus.closed_loop_agent",
+      "app.corpus.metadata_profiler",
+      "asyncio",
+      "os",
+      "watchfiles",
+      "app.corpus.fsm_wired_editor_in_chief",
+      "sys",
+      "typing",
+      "logging",
+      "app.corpus.data_validation_gate_engine",
+      "subprocess"
+    ],
+    "calls": [
+      "Path",
+      "run_with_self_healing",
+      "sleep",
+      "clear",
+      "hasattr",
+      "str",
+      "communicate",
+      "run",
+      "warning",
+      "set",
+      "run_cycle",
+      "_health_check_loop",
+      "trigger_wake",
+      "Event",
+      "getattr",
+      "mkdir",
+      "SystemWorkerDaemon",
+      "cancel",
+      "watch_staging_directory",
+      "wait",
+      "EditorInChiefFSM",
+      "DataValidationGate",
+      "inspect_schema",
+      "ClosedLoopAgent",
+      "basicConfig",
+      "awatch",
+      "run_dbt_transformation",
+      "is_alive",
+      "create_subprocess_exec",
+      "run_typesense_sync",
+      "error",
+      "exists",
+      "resolve",
+      "DatabaseMetadataProfiler",
+      "validate_profile",
+      "create_task",
+      "validate_batch_records",
+      "info",
+      "gather",
+      "getLogger",
+      "run_pytest_health_check",
+      "wait_for",
+      "decode",
+      "start_background_loop",
+      "send_dead_letter_alert"
+    ]
+  },
+  "app/corpus/db_config.py": {
+    "imports": [
+      "logging",
+      "contextlib",
+      "aiosqlite",
+      "sqlite3"
+    ],
+    "calls": [
+      "execute",
+      "getLogger",
+      "connect"
+    ]
+  },
+  "app/corpus/worker_queue.py": {
+    "imports": [
+      "pathlib",
+      "app.corpus.indexer",
+      "os",
+      "random",
+      "asyncio",
+      "app.corpus.extractor",
+      "argparse",
+      "aiosqlite",
+      "sys",
+      "dotenv",
+      "logging",
+      "typesense",
+      "app.corpus.sanitizer",
+      "app.corpus.db_config",
+      "app.corpus.storage",
+      "app.corpus.crawler"
+    ],
+    "calls": [
+      "Path",
+      "sleep",
+      "add_argument",
+      "Queue",
+      "get",
+      "CorpusExtractor",
+      "commit",
+      "str",
+      "compute_hash",
+      "run",
+      "warning",
+      "set",
+      "normalize_text",
+      "CorpusIndexer",
+      "ensure_collection",
+      "Event",
+      "AsyncCorpusCrawler",
+      "ArgumentParser",
+      "crawl_batch",
+      "init_db",
+      "get_configured_aiosqlite_connection",
+      "Client",
+      "min",
+      "enqueue_urls",
+      "DurableCorpusWorker",
+      "upsert_article",
+      "index_batch",
+      "basicConfig",
+      "getenv",
+      "put",
+      "range",
+      "CorpusStagingStorage",
+      "exit",
+      "create_task",
+      "error",
+      "is_set",
+      "resolve",
+      "init_schema_extensions",
+      "dict",
+      "worker_loop",
+      "info",
+      "parse_args",
+      "join",
+      "load_dotenv",
+      "gather",
+      "getLogger",
+      "start",
+      "wait_for",
+      "execute",
+      "ValueError",
+      "extract",
+      "uniform",
+      "task_done",
+      "executemany"
+    ]
+  },
+  "app/corpus/closed_loop_debugger.py": {
+    "imports": [
+      "gc",
+      "time",
+      "typing",
+      "logging",
+      "sqlite3"
+    ],
+    "calls": [
+      "operation",
+      "collect",
+      "sleep",
+      "basicConfig",
+      "getLogger",
+      "print",
+      "ClosedLoopDebugger",
+      "_throttle_resources",
+      "critical",
+      "error",
+      "PipelineExecutionError",
+      "_handle_dlq_fallback",
+      "warning",
+      "type",
+      "info"
+    ]
+  },
+  "app/corpus/editor_in_chief.py": {
+    "imports": [
+      "pathlib",
+      "asyncio",
+      "app.corpus.worker_queue",
+      "app.corpus.dlq_manager",
+      "argparse",
+      "app.corpus.metrics",
+      "typing",
+      "logging"
+    ],
+    "calls": [
+      "run_probes",
+      "add_argument",
+      "DurableCorpseWorker",
+      "inspect",
+      "get",
+      "run",
+      "warning",
+      "len",
+      "CorpusQueueMetrics",
+      "close",
+      "facilitate_and_batch",
+      "ArgumentParser",
+      "checker",
+      "get_queue_depths",
+      "fetchone",
+      "DurableCorpusWorker",
+      "basicConfig",
+      "cursor",
+      "range",
+      "get_connection",
+      "error",
+      "EditorInChief",
+      "info",
+      "parse_args",
+      "HealthChecker",
+      "getLogger",
+      "start",
+      "audit",
+      "globals",
+      "execute"
+    ]
+  },
+  "app/corpus/metadata_profiler.py": {
+    "imports": [
+      "pathlib",
+      "logging",
+      "typing",
+      "sqlite3"
+    ],
+    "calls": [
+      "fetchone",
+      "fetchall",
+      "close",
+      "inspect_schema",
+      "info",
+      "basicConfig",
+      "getLogger",
+      "cursor",
+      "execute",
+      "items",
+      "DatabaseMetadataProfiler",
+      "print",
+      "len",
+      "connect"
+    ]
+  },
+  "app/corpus/data_validation_gate_engine.py": {
+    "imports": [
+      "typing",
+      "logging"
+    ],
+    "calls": [
+      "DataValidationGate",
+      "basicConfig",
+      "get",
+      "getLogger",
+      "print",
+      "append",
+      "error",
+      "items",
+      "isinstance",
+      "enumerate",
+      "warning",
+      "len",
+      "info"
+    ]
+  },
+  "app/corpus/fsm_wired_editor_in_chief.py": {
+    "imports": [
+      "app.corpus.metadata_profiler",
+      "asyncio",
+      "app.corpus.worker_queue",
+      "argparse",
+      "app.corpus.metrics",
+      "typing",
+      "logging"
+    ],
+    "calls": [
+      "parse_args",
+      "get_queue_depths",
+      "DurableCorpusWorker",
+      "run_probes",
+      "add_argument",
+      "EditorInChiefFSM",
+      "inspect_schema",
+      "HealthChecker",
+      "info",
+      "basicConfig",
+      "getLogger",
+      "start",
+      "run",
+      "ValueError",
+      "ArgumentParser",
+      "DatabaseMetadataProfiler",
+      "run_pipeline",
+      "CorpusQueueMetrics"
+    ]
+  },
+  "app/corpus/idempotency.py": {
+    "imports": [
+      "aiosqlite",
+      "typing",
+      "hashlib"
+    ],
+    "calls": [
+      "hexdigest",
+      "fetchone",
+      "encode",
+      "sha256",
+      "commit",
+      "execute",
+      "connect"
+    ]
+  },
+  "app/corpus/worker.py": {
+    "imports": [
+      "app.corpus.idempotency"
+    ],
+    "calls": [
+      "_run_fsm_pipeline",
+      "check_and_register",
+      "compute_hash",
+      "len",
+      "init_ledger",
+      "IngestionLedger"
+    ]
+  },
+  "app/corpus/backup_manager.py": {
+    "imports": [
+      "shutil",
+      "logging",
+      "os",
+      "sqlite3"
+    ],
+    "calls": [
+      "close",
+      "info",
+      "getLogger",
+      "exists",
+      "error",
+      "remove",
+      "copyfile",
+      "warning",
+      "backup",
+      "connect"
+    ]
+  },
+  "app/corpus/circuit_breaker.py": {
+    "imports": [
+      "time",
+      "logging",
+      "typing",
+      "asyncio"
+    ],
+    "calls": [
+      "iscoroutinefunction",
+      "CircuitBreakerOpenException",
+      "allow_request",
+      "time",
+      "getLogger",
+      "record_failure",
+      "append",
+      "func",
+      "record_success",
+      "error",
+      "warning",
+      "len",
+      "info"
+    ]
+  },
+  "app/corpus/durable_corpus_worker.py": {
+    "imports": [
+      "os",
+      "asyncio",
+      "json",
+      "app.corpus.circuit_breaker",
+      "aiosqlite",
+      "app.utils.asyncio_semaphore",
+      "typing",
+      "logging",
+      "app.corpus.backup_manager",
+      "hashlib"
+    ],
+    "calls": [
+      "initialize",
+      "get",
+      "hasattr",
+      "commit",
+      "AdaptiveConcurrencyController",
+      "str",
+      "Exception",
+      "process_payload",
+      "connect",
+      "hexdigest",
+      "_validate_corpus_integrity",
+      "getattr",
+      "process_all_batches",
+      "process_batch_stream",
+      "encode",
+      "process_single_batch_with_throttle",
+      "getenv",
+      "SQLiteBackupManager",
+      "append",
+      "error",
+      "info",
+      "start_monitoring",
+      "stop_monitoring",
+      "getLogger",
+      "sha256",
+      "execute",
+      "ValueError",
+      "TypesenseCircuitBreaker",
+      "isinstance"
+    ]
+  },
+  "app/corpus/moderator_engine.py": {
+    "imports": [
+      "httpx",
+      "os",
+      "typing",
+      "logging",
+      "pydantic"
+    ],
+    "calls": [
+      "ModerationResult",
+      "AsyncClient",
+      "json",
+      "strip",
+      "SpellingVariant",
+      "getenv",
+      "getLogger",
+      "get",
+      "_query_local_llm_moderation",
+      "append",
+      "post",
+      "split",
+      "lower",
+      "warning",
+      "Field"
+    ]
+  },
+  "app/routers/cognates.py": {
+    "imports": [
+      "os",
+      "typing",
+      "typesense",
+      "pydantic",
+      "fastapi"
+    ],
+    "calls": [
+      "startswith",
+      "HTTPException",
+      "search",
+      "APIRouter",
+      "getenv",
+      "Query",
+      "get",
+      "str",
+      "append",
+      "CognateHit",
+      "len",
+      "split",
+      "CognateSearchResponse",
+      "replace",
+      "Client",
+      "join"
+    ]
+  },
+  "app/routers/events.py": {
+    "imports": [
+      "app.corpus.system_worker_daemon",
+      "fastapi"
+    ],
+    "calls": [
+      "APIRouter",
+      "get",
+      "trigger_wake",
+      "post",
+      "HTTPException"
+    ]
+  },
+  "app/utils/asyncio_semaphore.py": {
+    "imports": [
+      "os",
+      "asyncio",
+      "json",
+      "typing",
+      "logging.handlers",
+      "logging",
+      "psutil"
+    ],
+    "calls": [
+      "dirname",
+      "sleep",
+      "setFormatter",
+      "hasattr",
+      "makedirs",
+      "virtual_memory",
+      "str",
+      "warning",
+      "len",
+      "acquire",
+      "_setup_scaler_logger",
+      "addHandler",
+      "addLevelName",
+      "setLevel",
+      "cpu_percent",
+      "import_",
+      "Formatter",
+      "cancel",
+      "dumps",
+      "min",
+      "release",
+      "encode",
+      "process_single_batch_with_throttle",
+      "_log",
+      "_monitor_loop",
+      "range",
+      "create_task",
+      "error",
+      "concurrency",
+      "Semaphore",
+      "join",
+      "max",
+      "gather",
+      "getLogger",
+      "debug",
+      "abs",
+      "RotatingFileHandler",
+      "isEnabledFor"
+    ]
+  },
+  "app/utils/logging_config.py": {
+    "imports": [
+      "logging",
+      "logging.handlers",
+      "os"
+    ],
+    "calls": [
+      "addHandler",
+      "dirname",
+      "addLevelName",
+      "setLevel",
+      "_log",
+      "setFormatter",
+      "getLogger",
+      "makedirs",
+      "Formatter",
+      "RotatingFileHandler",
+      "isEnabledFor"
+    ]
+  },
+  "app/repositories/lexicon_repository.py": {
+    "imports": [
+      "typing",
+      "abc"
+    ],
+    "calls": [
+      "join",
+      "search",
+      "get",
+      "any",
+      "append",
+      "enumerate",
+      "update",
+      "isinstance",
+      "lower",
+      "upsert"
+    ]
+  },
+  "app/contracts/search_contract.py": {
+    "imports": [
+      "typing",
+      "pydantic"
+    ],
+    "calls": [
+      "LexiconSearchContract"
+    ]
+  }
+}

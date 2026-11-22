@@ -1,0 +1,56 @@
+python3 - <<'EOF'
+import hashlib
+from pathlib import Path
+
+root = Path("/home/sam_workstation/km_lexicon")
+tests_dir = root / "tests"
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+root_files = {
+    p.name: (p, sha256_file(p))
+    for p in sorted(root.iterdir())
+    if p.is_file()
+}
+
+tests_files: dict[str, list[tuple[Path, str]]] = {}
+if tests_dir.is_dir():
+    for p in sorted(tests_dir.rglob("*")):
+        if p.is_file() and "__pycache__" not in p.parts:
+            tests_files.setdefault(p.name, []).append((p, sha256_file(p)))
+
+print("=== 1. Misplaced test/helper files in root (not under tests/) ===")
+for name, (rpath, rhash) in root_files.items():
+    is_test_like = (
+        name.startswith("test_")
+        or name.endswith("_test.py")
+        or "test" in name.lower()
+        or name == "conftest.py"
+    )
+    if is_test_like and name not in tests_files:
+        print(f"  MISPLACED IN ROOT: {rpath} [{rhash[:12]}]")
+
+print("\n=== 2. Same basename in root and tests/ (check hash match vs drift) ===")
+for name, (rpath, rhash) in root_files.items():
+    if name in tests_files:
+        for tpath, thash in tests_files[name]:
+            status = "IDENTICAL SHA256" if rhash == thash else "DIFFERENT CONTENT"
+            print(f"  {status}: {rpath} <-> {tpath}")
+
+print("\n=== 3. Exact SHA-256 duplicates across root and tests/ (any filename) ===")
+tests_by_hash: dict[str, list[Path]] = {}
+for entries in tests_files.values():
+    for tpath, thash in entries:
+        tests_by_hash.setdefault(thash, []).append(tpath)
+
+for name, (rpath, rhash) in root_files.items():
+    if rhash in tests_by_hash:
+        for tpath in tests_by_hash[rhash]:
+            if tpath.name != name:
+                print(f"  EXACT DUPLICATE (renamed): {rpath} == {tpath}")
+EOF

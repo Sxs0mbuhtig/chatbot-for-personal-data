@@ -13,6 +13,7 @@ from app.corpus.extractor import CorpusExtractor
 from app.corpus.sanitizer import CorpusSanitizer
 from app.corpus.storage import CorpusStagingStorage
 from app.corpus.indexer import CorpusIndexer
+from app.corpus.db_config import get_configured_aiosqlite_connection
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(dotenv_path=ROOT_DIR / ".env")
@@ -22,7 +23,9 @@ logger = logging.getLogger("km_lexicon.worker")
 
 
 class DurableCorpusWorker:
-    """Asynchronous worker queue with exponential backoff, jitter, and dead-letter queue (DLQ)."""
+    """Asynchronous worker queue with exponential backoff, jitter, dead-letter queue (DLQ),
+    and optimized WAL-mode database connections.
+    """
 
     def __init__(
         self,
@@ -61,8 +64,8 @@ class DurableCorpusWorker:
         self._shutdown_event = asyncio.Event()
 
     async def init_schema_extensions(self):
-        """Ensure staging database includes retry tracking columns and dead-letter states."""
-        async with aiosqlite.connect(self.db_path) as db:
+        """Ensure staging database includes retry tracking columns and dead-letter states with WAL mode."""
+        async with get_configured_aiosqlite_connection(self.db_path) as db:
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS articles (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,20 +85,17 @@ class DurableCorpusWorker:
             await db.commit()
 
     async def enqueue_urls(self, urls: list[str]):
-        """Stage new URLs into the queue with 'pending' status."""
-        async with aiosqlite.connect(self.db_path) as db:
-            for url in urls:
-                try:
-                    await db.execute(
-                        "INSERT OR IGNORE INTO articles (url, content_hash, status) VALUES (?, ?, 'pending')",
-                        (url, f"pending_hash_{url}")
-                    )
-                except Exception as e:
-                    logger.error(f"Failed to enqueue URL {url}: {e}")
+        """Stage new URLs into the queue in a single batched transaction using WAL mode."""
+        async with get_configured_aiosqlite_connection(self.db_path) as db:
+            params = [(url, f"pending_hash_{url}") for url in urls]
+            await db.executemany(
+                "INSERT OR IGNORE INTO articles (url, content_hash, status) VALUES (?, ?, 'pending')",
+                params
+            )
             await db.commit()
 
-        # Load pending items into asyncio memory queue
-        async with aiosqlite.connect(self.db_path) as db:
+        # Load pending items into asyncio memory queue efficiently
+        async with get_configured_aiosqlite_connection(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute("SELECT id, url, retry_count FROM articles WHERE status = 'pending'") as cursor:
                 async for row in cursor:
@@ -150,8 +150,8 @@ class DurableCorpusWorker:
                 # 4. Push to Typesense Indexer
                 await self.indexer.index_batch(batch_size=1)
 
-                # Mark completed
-                async with aiosqlite.connect(self.db_path) as db:
+                # Mark completed using configured connection
+                async with get_configured_aiosqlite_connection(self.db_path) as db:
                     await db.execute(
                         "UPDATE articles SET status = 'indexed', last_error = NULL WHERE id = ?",
                         (task_id,)
@@ -165,33 +165,29 @@ class DurableCorpusWorker:
                 logger.error(f"[Worker-{worker_id}] Task ID {task_id} failed: {error_msg}")
 
                 new_retry_count = retry_count + 1
-                if new_retry_count >= self.max_retries:
-                    # Route to Dead-Letter Queue (DLQ)
-                    logger.error(f"[Worker-{worker_id}] Task ID {task_id} reached max retries ({self.max_retries}). Moving to Dead-Letter state.")
-                    async with aiosqlite.connect(self.db_path) as db:
+                async with get_configured_aiosqlite_connection(self.db_path) as db:
+                    if new_retry_count >= self.max_retries:
+                        logger.error(f"[Worker-{worker_id}] Task ID {task_id} reached max retries ({self.max_retries}). Moving to Dead-Letter state.")
                         await db.execute(
                             "UPDATE articles SET status = 'dead_letter', retry_count = ?, last_error = ? WHERE id = ?",
-                        (new_retry_count, error_msg, task_id)
-                    )
+                            (new_retry_count, error_msg, task_id)
+                        )
                         await db.commit()
-                else:
-                    # Exponential backoff with jitter
-                    backoff = min(self.max_backoff_sec, self.base_backoff_sec * (2 ** retry_count))
-                    jitter = random.uniform(0, 1.0)
-                    sleep_time = backoff + jitter
-                    logger.info(f"[Worker-{worker_id}] Retrying task ID {task_id} in {sleep_time:.2f} seconds...")
+                    else:
+                        backoff = min(self.max_backoff_sec, self.base_backoff_sec * (2 ** retry_count))
+                        jitter = random.uniform(0, 1.0)
+                        sleep_time = backoff + jitter
+                        logger.info(f"[Worker-{worker_id}] Retrying task ID {task_id} in {sleep_time:.2f} seconds...")
 
-                    async with aiosqlite.connect(self.db_path) as db:
                         await db.execute(
                             "UPDATE articles SET status = 'pending', retry_count = ?, last_error = ? WHERE id = ?",
                             (new_retry_count, error_msg, task_id)
                         )
                         await db.commit()
 
-                    await asyncio.sleep(sleep_time)
-                    # Re-queue task
-                    task["retry_count"] = new_retry_count
-                    await self.queue.put(task)
+                        await asyncio.sleep(sleep_time)
+                        task["retry_count"] = new_retry_count
+                        await self.queue.put(task)
 
             finally:
                 self.queue.task_done()
@@ -207,10 +203,8 @@ class DurableCorpusWorker:
         logger.info(f"Launching {self.concurrency} worker coroutines...")
         workers = [asyncio.create_task(self.worker_loop(i)) for i in range(self.concurrency)]
 
-        # Wait for queue to drain
         await self.queue.join()
 
-        # Shutdown workers gracefully
         self._shutdown_event.set()
         await asyncio.gather(*workers, return_exceptions=True)
         logger.info("All corpus worker tasks completed.")

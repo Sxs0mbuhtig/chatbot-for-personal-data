@@ -1,5 +1,3 @@
-# version: '3.8'
-
 services:
   typesense:
     image: typesense/typesense:27.1
@@ -10,14 +8,16 @@ services:
       - TYPESENSE_API_KEY=${TYPESENSE_API_KEY}
     volumes:
       - typesense-data:/data
+    user: "0:0"
     command: "--data-dir /data --api-key=${TYPESENSE_API_KEY} --enable-cors"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python3", "-c", "import socket; s = socket.socket(); s.connect(('localhost', 8108))"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8108' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
   web:
     build: .
     container_name: khmer_dict_api
@@ -29,9 +29,11 @@ services:
       - TYPESENSE_URL=http://typesense:8108
       - TYPESENSE_HOST=typesense
     depends_on:
-      - typesense
+      typesense:
+        condition: service_healthy
     restart: unless-stopped
     volumes:
       - .:/app
+
 volumes:
   typesense-data:

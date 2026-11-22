@@ -1,0 +1,18 @@
+{
+  "outcome": "permitted",
+  "reason": "query_permitted",
+  "sanitized_query": "កុមព្យូទ័រ",
+  "entries": [
+    {
+      "headword": "កុមព្យូទ័រ",
+      "regional": [],
+      "cognates": [
+        {
+          "language": "th",
+          "related_form": "คอมพิวเตอร์",
+          "note": "Modern technical loanword cognate"
+        }
+      ]
+    }
+  ]
+}

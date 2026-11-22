@@ -1,0 +1,15 @@
+[Unit]
+Description=KM-Lexicon Automated Database Engineer Daemon
+After=network.target local-fs.target
+
+[Service]
+Type=simple
+User=sam_workstation
+WorkingDirectory=/home/sam_workstation/km_lexicon
+Environment="PATH=/home/sam_workstation/miniconda3/envs/genai_py312/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+ExecStart=/home/sam_workstation/miniconda3/envs/genai_py312/bin/python app/corpus/system_worker_daemon.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

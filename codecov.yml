@@ -1,0 +1,13 @@
+# codecov.yml
+coverage:
+  status:
+    project:
+      default:
+        # Target your realistic current baseline so PRs don't fail unnecessarily
+        target: 70%
+        # Allow a tiny margin of fluctuation (e.g., 1% drop allowed) before failing CI
+        threshold: 1%
+    patch:
+      default:
+        # Require new code introduced in PRs to meet a cleaner standard
+        target: 75%

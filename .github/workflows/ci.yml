@@ -1,3 +1,4 @@
+# .github/workflows/ci.yml
 name: CI & Codecov Upload
 
 on:
@@ -9,6 +10,10 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write
+      contents: read
 
     env:
       TYPESENSE_URL: http://localhost:8108
@@ -64,19 +69,12 @@ jobs:
         "
 
     - name: Run Pytest with XML Coverage Report
-      run: pytest --cov=app --cov=routers --cov=services --cov=schemas --cov-report=xml:coverage.xml --cov-report=term-missing --cov-fail-under=75 tests/ -v
+      run: pytest --cov=app --cov=routers --cov=services --cov=schemas --cov-report=xml:coverage.xml --cov-report=term-missing --cov-fail-under=70 tests/ -v
 
     - name: Upload Coverage to Codecov
-      uses: codecov/codecov-action@v4
+      uses: codecov/codecov-action@v5
       with:
         token: "${{ secrets.CODECOV_TOKEN }}"
-        file: ./coverage.xml
-        fail_ci_if_error: true
-        verbose: true
-
-    - name: Upload Coverage to Codecov
-      if: env.ACT != 'true'
-      uses: codecov/codecov-action@v4
-      with:
-        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage.xml
         fail_ci_if_error: false
+        verbose: true

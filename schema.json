@@ -5,11 +5,11 @@
   "token_separators": ["-", "_", ".", "+", "/"],
   "fields": [
     { "name": "id", "type": "string" },
-    { "name": "headword", "type": "string", "infix": true, "locale": "km" },
-    { "name": "norm_headword", "type": "string", "infix": true, "locale": "km" },
+    { "name": "headword", "type": "string", "optional": true, "infix": true, "locale": "km" },
+    { "name": "norm_headword", "type": "string", "optional": true, "infix": true, "locale": "km" },
     { "name": "canonical_headword", "type": "string", "optional": true, "infix": true, "locale": "km" },
     { "name": "pos", "type": "string", "facet": true, "optional": true },
-    { "name": "definition", "type": "string", "locale": "km" },
+    { "name": "definition", "type": "string", "optional": true, "locale": "km" },
 
     { "name": "phonetic_ipa", "type": "string", "optional": true },
     { "name": "phonetic_km", "type": "string", "optional": true, "locale": "km" },
@@ -26,6 +26,18 @@
     { "name": "etym_languages", "type": "string[]", "optional": true, "facet": true },
     { "name": "etym_root_lemmas", "type": "string[]", "optional": true, "infix": true },
     { "name": "etym_relations", "type": "string[]", "optional": true, "facet": true },
+
+    { "name": "english_anchor", "type": "string", "optional": true, "facet": true, "infix": true },
+    { "name": "kh_lemma", "type": "string", "optional": true, "infix": true, "locale": "km" },
+    { "name": "th_lemma", "type": "string", "optional": true, "infix": true, "locale": "th" },
+    { "name": "lo_lemma", "type": "string", "optional": true, "infix": true, "locale": "lo" },
+    { "name": "vi_lemma", "type": "string", "optional": true, "infix": true, "locale": "vi" },
+    { "name": "cognate_type", "type": "string", "optional": true, "facet": true },
+    { "name": "confidence_score", "type": "float", "optional": true },
+
+    { "name": "search_aliases", "type": "string[]", "optional": true, "infix": true, "locale": "km" },
+    { "name": "ai_augmented_suggestion", "type": "string", "optional": true, "locale": "km" },
+    { "name": "moderation_status", "type": "string", "optional": true, "facet": true },
 
     { "name": "source_title", "type": "string", "facet": true, "optional": true },
     { "name": "volume", "type": "int32", "facet": true, "optional": true },
