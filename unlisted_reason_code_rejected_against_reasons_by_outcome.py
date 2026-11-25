@@ -18,8 +18,6 @@ def _resolve_ref(*args, **kwargs):
     return _canon__resolve_ref(*args, **kwargs)
 
 
-def extract_reason_enums_by_outcome(*args, **kwargs):
-    return _canon_extract_reason_enums_by_outcome(*args, **kwargs)
 
 
 def assert_reason_in_outcome_enum(

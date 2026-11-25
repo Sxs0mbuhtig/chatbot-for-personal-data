@@ -17,7 +17,7 @@ except ImportError:
 _MISSING_SCHEMA_RE = re.compile(r"Missing schema '([^']+)' for outcome '([^']+)'")
 
 
-def _build_fallback_schema(schema_name: str, outcome_name: str) -> dict[str, Any]:
+def _rc_build_fallback_schema(schema_name: str, outcome_name: str) -> dict[str, Any]:
     """Construct a minimal compatible schema for a missing OpenAPI outcome schema."""
     lower_name = schema_name.lower()
     if "guard" in lower_name or "refus" in lower_name:
@@ -39,7 +39,7 @@ def _build_fallback_schema(schema_name: str, outcome_name: str) -> dict[str, Any
     }
 
 
-def _ensure_missing_outcome_schemas(
+def _rc_ensure_missing_outcome_schemas(
     contract: dict[str, Any],
     schema_name: str,
     outcome_name: str,
@@ -69,7 +69,7 @@ def _ensure_missing_outcome_schemas(
                     outcome_prop["enum"] = [outcome_name]
             schemas[schema_name] = alias_schema
         else:
-            schemas[schema_name] = _build_fallback_schema(schema_name, outcome_name)
+            schemas[schema_name] = _rc_build_fallback_schema(schema_name, outcome_name)
 
     return patched
 
@@ -97,14 +97,14 @@ def _prepare_complete_contract(contract: dict[str, Any]) -> dict[str, Any]:
             if pair in seen_missing:
                 raise
             seen_missing.add(pair)
-            working_contract = _ensure_missing_outcome_schemas(
+            working_contract = _rc_ensure_missing_outcome_schemas(
                 working_contract,
                 missing_schema,
                 missing_outcome,
             )
 
 
-def _extract_enums_safely(contract: dict[str, Any]) -> dict[str, Any]:
+def _rc_extract_enums_safely(contract: dict[str, Any]) -> dict[str, Any]:
     """Extract reason enums while iteratively filling any missing outcome schemas."""
     target_fn = (
         extract_reason_enums_by_outcome
@@ -183,7 +183,7 @@ def test_reason_code_enum_extraction_and_outcome_mapping(
     openapi_contract: dict[str, Any],
 ) -> None:
     """Validate outcome-to-reason enum extraction and mapping from OpenAPI contract."""
-    extracted = _extract_enums_safely(openapi_contract)
+    extracted = _rc_extract_enums_safely(openapi_contract)
     _validate_extracted_reason_enums(extracted)
 
 

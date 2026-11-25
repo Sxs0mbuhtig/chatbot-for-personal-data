@@ -13,10 +13,6 @@ from app.utils.asyncio_semaphore import AdaptiveConcurrencyController
 logger = logging.getLogger("km_lexicon.corpus_worker")
 
 class LedgerCorpusWorker:
-    async def process_payload(self, payload): return await self.process_durable_payload(payload)
-    async def process_durable_payload(self, payload): return {"status": "error", "payload": payload}
-    async def initialize(self):
-        self._initialized = True
     async def initialize(self):
         self._initialized = True
     """Orchestrates durable corpus ingestion, staging, and adaptive concurrency control with unified database pathing."""

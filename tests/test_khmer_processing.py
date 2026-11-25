@@ -9,8 +9,6 @@ from khmer_normalizer import (
 from scripts.setup_typesense_schema import get_schema_definition
 # TODO: restore generate_jsonld_defined_term
 def generate_jsonld_defined_term(doc):
-    return {"@context": "https://schema.org", "@type": "DefinedTerm", "name": doc.get("headword") or doc.get("canonical_headword") or doc.get("name", ""), "phoneticText": doc.get("phonetic_ipa") or doc.get("phoneticText", "")}
-def generate_jsonld_defined_term(doc):
     return {"@context": "https://schema.org", "@type": "DefinedTerm", "name": doc.get("headword") or doc.get("name", ""), "phoneticText": doc.get("phonetic_ipa") or doc.get("phonetic") or doc.get("phoneticText", "")}
 from query_telemetry import hash_user_ip
 

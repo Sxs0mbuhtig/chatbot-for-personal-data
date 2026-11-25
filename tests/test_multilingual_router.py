@@ -17,14 +17,14 @@ TEST_DB = str(ROOT_DIR / "test_multilingual.db")
 os.environ["CORPUS_DB_PATH"] = TEST_DB
 
 
-def _run_maybe_async(value: Any) -> Any:
+def _router_run_maybe_async(value: Any) -> Any:
     """Resolve coroutine/awaitable values whether target is sync or async."""
     if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
         return asyncio.run(value)
     return value
 
 
-def _fake_translations(term: str, target: str = "km") -> dict[str, Any]:
+def _router_fake_translations(term: str, target: str = "km") -> dict[str, Any]:
     """Deterministic mock multilingual response payload."""
     return {
         "anchor_term": term,
@@ -41,7 +41,7 @@ def _fake_translations(term: str, target: str = "km") -> dict[str, Any]:
     }
 
 
-def _patch_multilingual_service() -> Any:
+def _router_patch_multilingual_service() -> Any:
     """Adapt get_all_translations call signatures and normalize dict output."""
     service = getattr(main, "multilingual_lexicon", None)
     if service is None or not hasattr(service, "get_all_translations"):
@@ -49,7 +49,7 @@ def _patch_multilingual_service() -> Any:
 
     original_fn = service.get_all_translations
 
-    def _adapted_get_all_translations(*args: Any, **kwargs: Any) -> Any:
+    def _router_adapted_get_all_translations(*args: Any, **kwargs: Any) -> Any:
         term_arg = args[0] if args else kwargs.get("term", "computer")
         target_arg = args[1] if len(args) > 1 else kwargs.get("target", "km")
         try:
@@ -60,11 +60,11 @@ def _patch_multilingual_service() -> Any:
             else:
                 raw = original_fn(**kwargs)
 
-        resolved = _run_maybe_async(raw)
+        resolved = _router_run_maybe_async(raw)
         if isinstance(resolved, dict):
             patched = dict(resolved)
             if "translations" not in patched:
-                patched["translations"] = _fake_translations(term_arg, target_arg)["translations"]
+                patched["translations"] = _router_fake_translations(term_arg, target_arg)["translations"]
             if "anchor_term" not in patched:
                 patched["anchor_term"] = (
                     patched.get("term")
@@ -73,12 +73,12 @@ def _patch_multilingual_service() -> Any:
                     or term_arg
                 )
             return patched
-        return _fake_translations(term_arg, target_arg)
+        return _router_fake_translations(term_arg, target_arg)
 
-    return patch.object(service, "get_all_translations", side_effect=_adapted_get_all_translations)
+    return patch.object(service, "get_all_translations", side_effect=_router_adapted_get_all_translations)
 
 
-def _patch_wiretapper_none_response() -> Any:
+def _router_patch_wiretapper_none_response() -> Any:
     """Guard RequestWiretapperMiddleware when downstream raises before returning a Response."""
     try:
         from fastapi_wiretapper_middleware import RequestWiretapperMiddleware
@@ -87,7 +87,7 @@ def _patch_wiretapper_none_response() -> Any:
 
     orig_dispatch = RequestWiretapperMiddleware.dispatch
 
-    async def _safe_dispatch(self: Any, request: Any, call_next: Any) -> Any:
+    async def _router_safe_dispatch(self: Any, request: Any, call_next: Any) -> Any:
         try:
             return await orig_dispatch(self, request, call_next)
         except AttributeError as exc:
@@ -100,7 +100,7 @@ def _patch_wiretapper_none_response() -> Any:
                 )
             raise
 
-    return patch.object(RequestWiretapperMiddleware, "dispatch", _safe_dispatch)
+    return patch.object(RequestWiretapperMiddleware, "dispatch", _router_safe_dispatch)
 
 
 @pytest.fixture(autouse=True)
@@ -175,8 +175,8 @@ client = TestClient(main.app)
 
 def test_multilingual_translation_endpoint():
     """Verify multilingual translation route returns anchored terms across supported languages."""
-    svc_patch = _patch_multilingual_service()
-    wt_patch = _patch_wiretapper_none_response()
+    svc_patch = _router_patch_multilingual_service()
+    wt_patch = _router_patch_wiretapper_none_response()
 
     managers = [cm for cm in (svc_patch, wt_patch) if cm is not None]
     if len(managers) == 2:

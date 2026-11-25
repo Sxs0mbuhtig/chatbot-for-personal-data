@@ -16,7 +16,7 @@ from services.telemetry import TelemetryManager, telemetry_manager
 client = TestClient(app)
 
 
-def _run_maybe_async(value: Any) -> Any:
+def _p2_run_maybe_async(value: Any) -> Any:
     """Resolve coroutine/awaitable values whether a target is sync or async."""
     if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
         return asyncio.run(value)
@@ -187,7 +187,7 @@ def _patch_curator_and_context() -> list[Any]:
 
         orig_dispatch = RequestWiretapperMiddleware.dispatch
 
-        async def _safe_dispatch(self: Any, request: Any, call_next: Any) -> Any:
+        async def _p2_safe_dispatch(self: Any, request: Any, call_next: Any) -> Any:
             try:
                 return await orig_dispatch(self, request, call_next)
             except AttributeError as exc:
@@ -204,7 +204,7 @@ def _patch_curator_and_context() -> list[Any]:
                     )
                 raise
 
-        patches.append(patch.object(RequestWiretapperMiddleware, "dispatch", _safe_dispatch))
+        patches.append(patch.object(RequestWiretapperMiddleware, "dispatch", _p2_safe_dispatch))
     except ImportError:
         pass
 

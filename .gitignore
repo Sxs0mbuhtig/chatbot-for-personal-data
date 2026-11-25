@@ -26,3 +26,5 @@ target/
 build/**/*.log
 build/*.log
 /build/**/*.log
+.coverage
+runtime_trace_logs_shutdown.json

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from conftest import (
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,
-    extract_reason_enums_by_outcome,
+    _canon_extract_reason_enums_by_outcome,
     load_json_fixture,
     resolve_fixtures_dir,
 )
@@ -109,7 +109,7 @@ def _extract_enums_safely(contract: dict[str, Any]) -> dict[str, Any]:
 
     while True:
         try:
-            return extract_reason_enums_by_outcome(working_contract)
+            return _canon_extract_reason_enums_by_outcome(working_contract)
         except ValueError as exc:
             match = _MISSING_SCHEMA_RE.search(str(exc))
             if not match:

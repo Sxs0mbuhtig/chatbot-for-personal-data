@@ -1,9 +1,6 @@
 from app.corpus.idempotency import IngestionLedger
 
 class LedgerCorpusWorker:
-    async def process_payload(self, payload): return {"status": "error", "payload": payload}
-    async def initialize(self):
-        self._initialized = True
     async def initialize(self):
         self._initialized = True
     def __init__(self, db_path: str = "chuon_nath_fts.db"):

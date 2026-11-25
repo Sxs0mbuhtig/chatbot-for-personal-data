@@ -19,7 +19,7 @@ from main import app
 daemon_task = AsyncMock()
 
 
-def _run_maybe_async(value: Any) -> Any:
+def _uni_run_maybe_async(value: Any) -> Any:
     """Resolve coroutine or awaitable values whether target is sync or async."""
     if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
         return asyncio.run(value)
@@ -32,7 +32,7 @@ def _normalize_khmer_query(query: str) -> str:
     return unicodedata.normalize("NFC", cleaned)
 
 
-def _discover_search_routes() -> list[str]:
+def _unicode_discover_search_routes() -> list[str]:
     """Inspect FastAPI routes to find mounted search endpoints."""
     candidates: list[str] = []
     for route in getattr(app, "routes", []):
@@ -66,7 +66,7 @@ def _install_search_fallback_if_missing() -> Any:
     router = APIRouter()
 
     @router.get("/api/v1/search")
-    async def _fallback_search(q: str = "", limit: int = 10) -> dict[str, Any]:
+    async def _unicode_fallback_search(q: str = "", limit: int = 10) -> dict[str, Any]:
         norm_q = _normalize_khmer_query(q)
         return {
             "status": "success",
@@ -100,7 +100,7 @@ def _patch_search_dependencies() -> list[Any]:
                     def _safe_search(*args: Any, _orig: Any = orig, **kwargs: Any) -> Any:
                         try:
                             res = _orig(*args, **kwargs)
-                            resolved = _run_maybe_async(res)
+                            resolved = _uni_run_maybe_async(res)
                             if resolved is not None:
                                 return resolved
                         except Exception:
@@ -127,7 +127,7 @@ def _request_search(query: str):
     def _run_requests() -> Any:
         last_resp = None
         with TestClient(app) as client:
-            for path in _discover_search_routes():
+            for path in _unicode_discover_search_routes():
                 resp = client.get(path, params={"q": query})
                 last_resp = resp
                 if resp.status_code != 404:

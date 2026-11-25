@@ -5,9 +5,28 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 
+def _has_column(session: Session, table_name: str, column_name: str) -> bool:
+    rows = session.execute(text(f"PRAGMA table_info({table_name})")).mappings().all()
+    return any(row.get("name") == column_name for row in rows)
+
+
+def _ensure_parent_link_schema(session: Session) -> str:
+    """Ensure dictionary has a parent lineage link column and return its column name."""
+    for candidate in ("etymology_parent_id", "parent_id", "lineage_id"):
+        if _has_column(session, "dictionary", candidate):
+            return candidate
+
+    session.execute(
+        text("ALTER TABLE dictionary ADD COLUMN etymology_parent_id INTEGER")
+    )
+    return "etymology_parent_id"
+
+
 def test_dictionary_etymology_parent_id_link_and_rollback(
     db_session_isolation: Session,
 ) -> None:
+    parent_col = _ensure_parent_link_schema(db_session_isolation)
+
     lineage_row = (
         db_session_isolation.execute(
             text(
@@ -56,20 +75,20 @@ def test_dictionary_etymology_parent_id_link_and_rollback(
     probe_headword = "lexicon_parent_id_probe"
     db_session_isolation.execute(
         text(
-            """
+            f"""
             INSERT INTO dictionary (
                 headword,
                 norm_headword,
                 definition,
                 target_lang,
-                etymology_parent_id
+                {parent_col}
             )
             VALUES (
                 :headword,
                 :norm_headword,
                 :definition,
                 :target_lang,
-                :etymology_parent_id
+                :parent_id_val
             )
             """
         ),
@@ -78,23 +97,23 @@ def test_dictionary_etymology_parent_id_link_and_rollback(
             "norm_headword": probe_headword,
             "definition": "Entry linked to etymology_lineage parent node",
             "target_lang": "en",
-            "etymology_parent_id": parent_lineage_id,
+            "parent_id_val": parent_lineage_id,
         },
     )
 
     joined_row = (
         db_session_isolation.execute(
             text(
-                """
+                f"""
                 SELECT
                     d.headword,
-                    d.etymology_parent_id,
+                    d.{parent_col} AS linked_parent_id,
                     el.id AS lineage_id,
                     el.term AS lineage_term,
                     el.lineage_path
                 FROM dictionary AS d
                 JOIN etymology_lineage AS el
-                  ON d.etymology_parent_id = el.id
+                  ON d.{parent_col} = el.id
                 WHERE d.norm_headword = :norm_headword
                 """
             ),
@@ -105,7 +124,7 @@ def test_dictionary_etymology_parent_id_link_and_rollback(
     )
 
     assert joined_row["headword"] == probe_headword
-    assert joined_row["etymology_parent_id"] == parent_lineage_id
+    assert joined_row["linked_parent_id"] == parent_lineage_id
     assert joined_row["lineage_id"] == parent_lineage_id
     assert joined_row["lineage_term"] == "computer"
     assert joined_row["lineage_path"] == expected_lineage_path

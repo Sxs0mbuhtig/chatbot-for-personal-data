@@ -75,10 +75,6 @@ def setup_test_database():
         os.remove(TEST_DB)
 
 
-@pytest.fixture
-def client():
-    return TestClient(app)
-
 
 def test_create_etymological_root(client):
     response = client.post(

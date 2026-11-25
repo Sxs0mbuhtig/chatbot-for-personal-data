@@ -26,8 +26,6 @@ class LedgerCorpusWorker:
     async def process_payload(self, payload): return {"status": "error", "payload": payload}
     async def initialize(self):
         self._initialized = True
-    async def initialize(self):
-        self._initialized = True
     """Asynchronous worker queue with exponential backoff, jitter, dead-letter queue (DLQ),
     and optimized WAL-mode database connections.
     """

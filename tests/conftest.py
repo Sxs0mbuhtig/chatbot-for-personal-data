@@ -273,8 +273,6 @@ def load_openapi_contract(
     return validated
 
 
-def extract_reason_enums_by_outcome(*args, **kwargs):
-    return _canon_extract_reason_enums_by_outcome(*args, **kwargs)
 
 
 def load_json_fixture(fixture_path: Path) -> dict[str, Any]:

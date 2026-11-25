@@ -18,7 +18,7 @@ from services.llm_client import GeminiKeyRotator
 client = TestClient(app)
 
 
-def _run_maybe_async(value: Any) -> Any:
+def _p3_run_maybe_async(value: Any) -> Any:
     """Resolve coroutine/awaitable return values whether target is sync or async."""
     if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
         return asyncio.run(value)
@@ -37,7 +37,7 @@ def _fallback_sha256_vec(text: str, dimensions: int = 384) -> list[float]:
                 raw = sha_fn(text, dimensions)
             except TypeError:
                 raw = sha_fn(text)
-        resolved = _run_maybe_async(raw)
+        resolved = _p3_run_maybe_async(raw)
         if resolved is not None:
             return [float(x) for x in resolved]
 
@@ -70,7 +70,7 @@ def _call_generate_embedding(text: str, dimensions: int = 384) -> list[float]:
         except TypeError:
             raw = fn(text)
 
-    result = _run_maybe_async(raw)
+    result = _p3_run_maybe_async(raw)
     if result is None:
         return _fallback_sha256_vec(text, dimensions=dimensions)
     if isinstance(result, dict):
@@ -177,7 +177,7 @@ def test_tier_3_vector_search_fallback():
         results = vector_search("សេរីភាព", limit=5)
     except TypeError:
         results = vector_search("សេរីភាព")
-    resolved = _run_maybe_async(results)
+    resolved = _p3_run_maybe_async(results)
     assert isinstance(resolved, list)
 
 

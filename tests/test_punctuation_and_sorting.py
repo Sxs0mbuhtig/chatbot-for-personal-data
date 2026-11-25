@@ -16,7 +16,7 @@ from main import app
 client = TestClient(app)
 
 
-def _run_maybe_async(value: Any) -> Any:
+def _punct_run_maybe_async(value: Any) -> Any:
     """Resolve coroutine/awaitable values whether target is sync or async."""
     if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
         return asyncio.run(value)
@@ -117,7 +117,7 @@ def _patch_search_services() -> list[Any]:
                 def _safe_call(*args: Any, _orig: Any = orig, **kwargs: Any) -> Any:
                     try:
                         res = _orig(*args, **kwargs)
-                        resolved = _run_maybe_async(res)
+                        resolved = _punct_run_maybe_async(res)
                         if isinstance(resolved, dict) and resolved.get("results"):
                             return resolved
                     except Exception:
