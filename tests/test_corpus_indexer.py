@@ -1,26 +1,34 @@
-import pytest
 import os
 from unittest.mock import MagicMock
+
+import pytest
+
+from app.corpus.indexer import CORPUS_COLLECTION_NAME, CorpusIndexer
 from app.corpus.storage import CorpusStagingStorage
-from app.corpus.indexer import CorpusIndexer, CORPUS_COLLECTION_NAME
 
 TEST_DB = "test_corpus_indexer.db"
 
 
-@pytest.fixture(autouse=True)
-async def setup_database():
+@pytest.fixture
+async def corpus_storage():
+    """Initialize an isolated CorpusStagingStorage instance and clean up after test."""
     if os.path.exists(TEST_DB):
         os.remove(TEST_DB)
     storage = CorpusStagingStorage(db_path=TEST_DB)
     await storage.init_db()
-    yield storage
-    if os.path.exists(TEST_DB):
-        os.remove(TEST_DB)
+    try:
+        yield storage
+    finally:
+        close_fn = getattr(storage, "close", None)
+        if callable(close_fn):
+            await close_fn()
+        if os.path.exists(TEST_DB):
+            os.remove(TEST_DB)
 
 
 @pytest.mark.anyio
-async def test_corpus_indexer_batch(setup_database):
-    storage = setup_database
+async def test_corpus_indexer_batch(corpus_storage):
+    storage = corpus_storage
 
     # Insert a sanitized article ready for indexing
     await storage.upsert_article(
@@ -28,7 +36,7 @@ async def test_corpus_indexer_batch(setup_database):
         content_hash="mock_hash_123",
         title="Indexer Test Title",
         sanitized_text="ខ្មែរអក្សរនិងភាសាវិទ្យា",
-        status="sanitized"
+        status="sanitized",
     )
 
     # Mock Typesense Client hierarchy

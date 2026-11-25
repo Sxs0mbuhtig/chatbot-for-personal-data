@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from tests.route_discovery_helpers import _find_registered_dictionary_search_path
 from typing import Any
 
 import pytest
@@ -26,26 +27,6 @@ UNSAFE_OR_MALFORMED_QUERIES: list[tuple[str, str]] = [
     ("control_chars", "computer\r\n\x07"),
     ("excessive_length", "a" * 2048),
 ]
-
-
-def _find_registered_dictionary_search_path(client: TestClient) -> str | None:
-    """Return a registered GET dictionary search path from client.app.routes if present."""
-    app = getattr(client, "app", None)
-    routes = getattr(app, "routes", ()) if app is not None else ()
-    registered_get_paths = [
-        getattr(route, "path")
-        for route in routes
-        if isinstance(getattr(route, "path", None), str)
-        and "GET" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
-    ]
-    for candidate in DICTIONARY_SEARCH_PATHS:
-        if candidate in registered_get_paths:
-            return candidate
-    for path in sorted(registered_get_paths):
-        if "dictionary" in path and "search" in path:
-            return path
-    return None
-
 
 @pytest.mark.parametrize(
     ("case_label", "bad_query"),

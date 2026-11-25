@@ -20,13 +20,13 @@ class CorpusQueueMetrics:
         }
         self.latencies: list[float] = []
 
-    def record_success(self, duration_sec: float):
+    def record_metric_success(self, duration_sec: float):
         self.counters["processed_total"] += 1
         self.latencies.append(duration_sec)
         if len(self.latencies) > 1000:  # Keep rolling window
             self.latencies.pop(0)
 
-    def record_failure(self):
+    def record_metric_failure(self):
         self.counters["failed_total"] += 1
 
     def record_retry(self):

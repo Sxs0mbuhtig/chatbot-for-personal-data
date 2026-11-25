@@ -21,3 +21,8 @@ missing_lexicon_audit.log
 logs/
 *.log
 target/
+
+# Exclude logs across build directories
+build/**/*.log
+build/*.log
+/build/**/*.log

@@ -3,7 +3,7 @@ import logging
 from pathlib import Path
 from typing import List, Dict, Any
 
-from app.corpus.worker_queue import DurableCorpusWorker
+from app.corpus.worker_queue import LedgerCorpusWorker
 from app.corpus.metrics import CorpusQueueMetrics, HealthChecker
 from app.corpus.dlq_manager import get_connection
 
@@ -70,7 +70,7 @@ class EditorInChief:
             if valid_batch:
                 logger.info(f"[Facilitator] Dispatching batch {i // batch_size + 1} with {len(valid_batch)} items.")
                 # Run through worker queue
-                worker = DurableCorpusWorker(db_path=self.db_path)
+                worker = LedgerCorpusWorker(db_path=self.db_path)
                 await worker.start(valid_batch)
 
         await self.audit()

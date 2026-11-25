@@ -12,6 +12,7 @@ SHARED_FIXTURE_FILES = sorted(FIXTURES_DIR.glob("*.json"))
 
 
 def load_openapi_document(spec_path: Path) -> dict[str, Any]:
+    if isinstance(spec_path, dict): return spec_path
     raw_text = spec_path.read_text(encoding="utf-8")
     if spec_path.suffix.lower() == ".json":
         data = json.loads(raw_text)
@@ -53,7 +54,7 @@ def extract_reason_enums_by_outcome(
         raise ValueError("OpenAPI spec missing components.schemas mapping")
 
     mapping = outcome_schema_map or {
-        "permitted": "PermittedQueryResponse",
+        "permitted": "SearchResponse",
         "guard-refused": "GuardRefusedQueryResponse",
         "rate-limited": "RateLimitedQueryResponse",
     }
@@ -104,7 +105,7 @@ def reasons_by_outcome(tmp_path_factory: pytest.TempPathFactory) -> dict[str, li
                   "reason": {"type": "string"}
                 }
               },
-              "PermittedQueryResponse": {
+              "SearchResponse": {
                 "type": "object",
                 "properties": {
                   "reason": {

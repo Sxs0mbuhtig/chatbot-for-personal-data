@@ -1,4 +1,5 @@
 from __future__ import annotations
+from json_fixture_extension_check import assert_lowercase_json_extension as _canon_assert_lowercase_json_extension
 
 from pathlib import Path
 
@@ -17,14 +18,8 @@ INVALID_EXTENSION_FILENAMES: list[tuple[str, str]] = [
 ]
 
 
-def assert_lowercase_json_extension(entry_path: Path) -> None:
-    assert entry_path.is_file(), (
-        f"Expected '{entry_path.name}' in '{entry_path.parent}' to be a regular file"
-    )
-    assert entry_path.suffix == ".json", (
-        f"Fixture file '{entry_path.name}' must use a lowercase '.json' extension, "
-        f"got suffix {entry_path.suffix!r}"
-    )
+def assert_lowercase_json_extension(*args, **kwargs):
+    return _canon_assert_lowercase_json_extension(*args, **kwargs)
 
 
 @pytest.mark.parametrize(

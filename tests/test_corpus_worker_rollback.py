@@ -1,12 +1,12 @@
 import pytest
 import pytest_asyncio
-from app.corpus.durable_corpus_worker import DurableCorpusWorker
+from app.corpus.durable_corpus_worker import LedgerCorpusWorker
 
 TEST_DB = "test_worker_rollback.db"
 
 @pytest_asyncio.fixture
 async def worker_fixture():
-    worker = DurableCorpusWorker(db_path=TEST_DB)
+    worker = LedgerCorpusWorker(db_path=TEST_DB)
     await worker.initialize()
     yield worker
     import os

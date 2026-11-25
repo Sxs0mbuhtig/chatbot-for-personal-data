@@ -1,3 +1,4 @@
+from khmer_normalizer import normalize_khmer as _canon_normalize_khmer
 import json
 import unicodedata
 from collections import Counter
@@ -11,9 +12,8 @@ MIN_TYPO_FREQUENCY = 2  # Ignore single random key mashing
 SIMILARITY_THRESHOLD = 75  # Minimum RapidFuzz match score (0-100)
 
 
-def normalize_khmer(text: str) -> str:
-    """Normalize Khmer Unicode characters to avoid visual duplicate mismatches."""
-    return unicodedata.normalize("NFC", text.strip())
+def normalize_khmer(*args, **kwargs):
+    return _canon_normalize_khmer(*args, **kwargs)
 
 
 def main():

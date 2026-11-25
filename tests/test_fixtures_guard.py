@@ -1,9 +1,10 @@
 from __future__ import annotations
+from conftest import load_json_fixture
+import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_scratch_quarantine"))
 
 import json
 from pathlib import Path
 from typing import Any
-from pathlib import Path
 import pytest
 
 # Reuse your existing helper and fixture directory constants:
@@ -28,7 +29,8 @@ FIXTURES_DIR = next(
 
 SHARED_FIXTURE_FILES = sorted(FIXTURES_DIR.glob("*.json"))
 
-def test_shared_fixture_matches_openapi_schema(
+@pytest.mark.parametrize("fixture_path", SHARED_FIXTURE_FILES)
+def test_shared_fixture_matches_openapi_schema_v1(
     fixture_path: Path,
     openapi_contract: dict[str, Any],
 ) -> None:
@@ -48,16 +50,16 @@ def test_shared_fixtures_directory_is_not_empty() -> None:
     assert SHARED_FIXTURE_FILES, f"No shared JSON fixtures found in: {FIXTURES_DIR}"
 
 
-@pytest.fixture(scope="module")
-def openapi_contract() -> dict[str, Any]:
-    return {
-        "envelope_required": ["outcome", "reason"],
-        "blocks": {
-            "permitted": {"required": ["sanitized_query", "entries"]},
-            "guard-refused": {"required": []},
-            "rate-limited": {"required": []},
-        },
-    }
+#@pytest.fixture(scope="module")
+#def openapi_contract() -> dict[str, Any]:
+    #return {
+        #"envelope_required": ["outcome", "reason"],
+        #"blocks": {
+            #"permitted": {"required": ["sanitized_query", "entries"]},
+            #"guard-refused": {"required": []},
+            #"rate-limited": {"required": []},
+        #},
+    #}
 
 
 @pytest.mark.parametrize(

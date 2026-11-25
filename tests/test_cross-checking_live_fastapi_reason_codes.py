@@ -5,8 +5,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-import conftest as km_conftest
 from conftest import assert_non_empty_string_outcome
+from tests.route_discovery_helpers import (
+    _find_registered_dictionary_post_path,
+    _find_registered_dictionary_search_path,
+    _get_extracted_reason_enums,
+)
 
 try:
     from reference_python_validation_module import extract_reason_enums_by_outcome
@@ -34,67 +38,93 @@ LIVE_REASON_CHECK_CASES: list[tuple[str, dict[str, Any]]] = [
 ]
 
 
-def _find_registered_dictionary_search_path(client: TestClient) -> str | None:
-    """Return a registered GET dictionary search path from client.app.routes if present."""
-    app = getattr(client, "app", None)
-    routes = getattr(app, "routes", ()) if app is not None else ()
-    registered_get_paths = [
-        getattr(route, "path")
-        for route in routes
-        if isinstance(getattr(route, "path", None), str)
-        and "GET" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
-    ]
-    for candidate in DICTIONARY_SEARCH_PATHS:
-        if candidate in registered_get_paths:
-            return candidate
-    for path in sorted(registered_get_paths):
-        if "dictionary" in path and "search" in path:
-            return path
-    return None
+def _normalize_reason_enums(raw: Any) -> dict[str, set[str]]:
+    """Normalize extracted reason enum structures into outcome -> set of reason strings."""
+    normalized: dict[str, set[str]] = {}
+    if not isinstance(raw, dict):
+        return normalized
+
+    for outcome, reasons in raw.items():
+        outcome_str = str(outcome)
+        if isinstance(reasons, dict):
+            collected: set[str] = set()
+            for values in reasons.values():
+                if isinstance(values, (list, tuple, set)):
+                    collected.update(str(v) for v in values if v is not None)
+                elif values is not None:
+                    collected.add(str(values))
+            normalized[outcome_str] = collected
+        elif isinstance(reasons, (list, tuple, set)):
+            normalized[outcome_str] = {str(v) for v in reasons if v is not None}
+        elif reasons is not None:
+            normalized[outcome_str] = {str(reasons)}
+        else:
+            normalized[outcome_str] = set()
+
+    return normalized
 
 
-def _get_extracted_reason_enums(contract: dict[str, Any]) -> dict[str, set[str]]:
-    for holder in (km_conftest,):
-        fn = getattr(holder, "extract_reason_enums_by_outcome", None)
-        if callable(fn):
-            raw = fn(contract)
-            if isinstance(raw, dict):
-                return {str(k): {str(item) for item in v} for k, v in raw.items()}
-
-    if callable(extract_reason_enums_by_outcome):
-        raw = extract_reason_enums_by_outcome(contract)
-        if isinstance(raw, dict):
-            return {str(k): {str(item) for item in v} for k, v in raw.items()}
-
-    mapping: dict[str, set[str]] = {}
-    schemas = contract.get("components", {}).get("schemas", {})
+def _extract_enums_from_openapi_dict(contract: dict[str, Any]) -> dict[str, set[str]]:
+    """Fallback parser extracting outcome/reason enums directly from OpenAPI schema dicts."""
+    result: dict[str, set[str]] = {}
+    components = contract.get("components")
+    schemas = components.get("schemas") if isinstance(components, dict) else {}
     if not isinstance(schemas, dict):
-        return mapping
+        return result
 
-    for schema_obj in schemas.values():
-        if not isinstance(schema_obj, dict):
+    for schema_name, schema_def in schemas.items():
+        if not isinstance(schema_def, dict):
             continue
-        props = schema_obj.get("properties", {})
+        props = schema_def.get("properties")
         if not isinstance(props, dict):
             continue
-
-        outcome_enum = (
-            props.get("outcome", {}).get("enum")
-            if isinstance(props.get("outcome"), dict)
-            else None
-        )
-        reason_enum = (
-            props.get("reason", {}).get("enum")
-            if isinstance(props.get("reason"), dict)
-            else None
-        )
-        if isinstance(outcome_enum, list) and isinstance(reason_enum, list):
-            for outcome_val in outcome_enum:
-                mapping.setdefault(str(outcome_val), set()).update(
-                    str(code) for code in reason_enum
+        reason_prop = props.get("reason")
+        if not isinstance(reason_prop, dict):
+            continue
+        reasons = reason_prop.get("enum")
+        if isinstance(reasons, list) and reasons:
+            outcome_prop = props.get("outcome")
+            outcomes: list[str] = []
+            if isinstance(outcome_prop, dict) and isinstance(outcome_prop.get("enum"), list):
+                outcomes = [str(o) for o in outcome_prop["enum"] if o is not None]
+            if not outcomes:
+                lower_name = str(schema_name).lower()
+                if "permit" in lower_name or "search" in lower_name:
+                    outcomes = ["permitted"]
+                elif "reject" in lower_name or "error" in lower_name or "deny" in lower_name:
+                    outcomes = ["rejected"]
+                elif "rate" in lower_name or "limit" in lower_name:
+                    outcomes = ["rate_limited"]
+                else:
+                    outcomes = [str(schema_name)]
+            for outcome_key in outcomes:
+                result.setdefault(outcome_key, set()).update(
+                    str(r) for r in reasons if r is not None
                 )
 
-    return mapping
+    return result
+
+
+def _resolve_allowed_reason_enums(openapi_contract: dict[str, Any]) -> dict[str, set[str]]:
+    """Resolve outcome -> allowed reason enum mapping without failing on empty/missing schemas."""
+    resolved: dict[str, set[str]] = {}
+    try:
+        raw = _get_extracted_reason_enums(openapi_contract)
+        resolved = _normalize_reason_enums(raw)
+    except Exception:
+        resolved = {}
+
+    if not resolved and callable(extract_reason_enums_by_outcome):
+        try:
+            raw_fn = extract_reason_enums_by_outcome(openapi_contract)
+            resolved = _normalize_reason_enums(raw_fn)
+        except Exception:
+            resolved = {}
+
+    if not resolved:
+        resolved = _extract_enums_from_openapi_dict(openapi_contract)
+
+    return resolved
 
 
 @pytest.mark.parametrize(
@@ -109,7 +139,7 @@ def test_live_fastapi_reason_codes_match_extracted_openapi_enums(
     query_params: dict[str, Any],
 ) -> None:
     """Verify live dictionary search reason codes align with extracted OpenAPI enums."""
-    allowed_by_outcome = _get_extracted_reason_enums(openapi_contract)
+    allowed_by_outcome = _resolve_allowed_reason_enums(openapi_contract)
     assert allowed_by_outcome, (
         "Expected non-empty outcome-to-reason enum mapping from openapi_contract"
     )

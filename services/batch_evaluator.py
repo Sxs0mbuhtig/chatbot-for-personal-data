@@ -1,16 +1,29 @@
-import os
-import json
-from datetime import datetime, timezone
-from typing import Dict, List, Any, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from __future__ import annotations
 
-from services.telemetry import telemetry_manager
+import asyncio
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+from query_telemetry import _load_json as _qt_load_json, _save_json as _qt_save_json
+
 from services.expressive_engine import expressive_engine
 from services.llm_client import GeminiKeyRotator
+from services.telemetry import telemetry_manager
+
+logger = logging.getLogger(__name__)
 
 UNMATCHED_JSON_FILE = "unmatched_queries.json"
 UNMATCHED_JSONL_FILE = "unmatched_queries.jsonl"
 TELEMETRY_JSON_FILE = "query_telemetry.json"
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
 
 # =====================================================================
 # PYDANTIC SCHEMAS FOR TELEMETRY & BATCH EVALUATION
@@ -23,9 +36,7 @@ class TelemetryPayload(BaseModel):
     normalized_root: str = Field(..., description="Normalized root string")
     detected_register: str = Field(default="colloquial_general")
     ip_address: str = Field(default="unknown")
-    timestamp: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
-    )
+    timestamp: str = Field(default_factory=_utc_now_iso)
 
 
 class UnmatchedQueryRecord(BaseModel):
@@ -120,17 +131,14 @@ class BatchTelemetryEvaluator:
         self.telemetry_json_path = os.path.join(storage_dir, TELEMETRY_JSON_FILE)
 
     def _load_json(self, path: str) -> Dict[str, Any]:
-        if os.path.exists(path):
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception:
-                return {}
-        return {}
+        data = _qt_load_json(path)
+        return data if isinstance(data, dict) else {}
 
-    def _save_json(self, path: str, data: Dict[str, Any]):
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+    def _save_json(self, path: str, data: Dict[str, Any]) -> None:
+        parent = os.path.dirname(os.path.abspath(path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        _qt_save_json(path, data)
 
     def queue_unmatched_query(
         self,
@@ -171,12 +179,12 @@ class BatchTelemetryEvaluator:
         try:
             with open(self.unmatched_jsonl_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(payload.model_dump(), ensure_ascii=False) + "\n")
-        except Exception as e:
-            print(f"[BatchEvaluator Warning] Failed writing jsonl: {e}")
+        except OSError as exc:
+            logger.warning("Failed writing unmatched JSONL (%s): %s", self.unmatched_jsonl_path, exc)
 
         return payload
 
-    def evaluate_batch(self, min_hits: int = 1) -> BatchEvaluationReport:
+    def evaluate_telemetry_batch(self, min_hits: int = 1) -> BatchEvaluationReport:
         """
         Aggregates unmatched telemetry, generates candidate list for AI ingestion,
         and provides register metrics.
@@ -184,6 +192,7 @@ class BatchTelemetryEvaluator:
         unmatched_data = self._load_json(self.unmatched_json_path)
         candidates: List[UnmatchedQueryRecord] = []
         register_counts: Dict[str, int] = {}
+        now_iso = _utc_now_iso()
 
         for item in unmatched_data.values():
             rec = UnmatchedQueryRecord(
@@ -191,12 +200,8 @@ class BatchTelemetryEvaluator:
                 normalized_root=item.get("normalized_root", item.get("query", "")),
                 detected_register=item.get("detected_register", "colloquial_general"),
                 count=item.get("count", 1),
-                first_logged=item.get(
-                    "first_logged", datetime.now(timezone.utc).isoformat()
-                ),
-                last_logged=item.get(
-                    "last_logged", datetime.now(timezone.utc).isoformat()
-                ),
+                first_logged=item.get("first_logged", now_iso),
+                last_logged=item.get("last_logged", now_iso),
                 status=item.get("status", "pending_ai_review"),
             )
 
@@ -210,10 +215,13 @@ class BatchTelemetryEvaluator:
 
         return BatchEvaluationReport(
             total_unmatched_unique=len(unmatched_data),
-            evaluated_at=datetime.now(timezone.utc).isoformat(),
+            evaluated_at=_utc_now_iso(),
             high_priority_candidates=candidates,
             register_breakdown=register_counts,
         )
+
+    # Backward-compatible alias for synchronous telemetry evaluation
+    evaluate_batch = evaluate_telemetry_batch
 
 
 # =====================================================================
@@ -228,7 +236,7 @@ class LLMBatchCurator:
             rotator if rotator is not None else GeminiKeyRotator()
         )
 
-    async def evaluate_batch(
+    async def curate_batch(
         self, min_hits: int = 5, max_batch_size: int = 5, sleep_interval: float = 2.0
     ) -> List[KhmerLinguisticEntry]:
         """
@@ -236,8 +244,6 @@ class LLMBatchCurator:
         Pydantic KhmerLinguisticEntry entries via Google GenAI or deterministic fallback.
         Includes asynchronous rate-limiting and max 5 queries per batch call to prevent API quota lockouts.
         """
-        import asyncio
-
         top_queries = await telemetry_manager.get_top_unresolved_queries(limit=100)
         candidates = [q for q in top_queries if q.get("hits", 0) >= min_hits][
             :max_batch_size
@@ -254,6 +260,9 @@ class LLMBatchCurator:
                 results.append(entry)
         return results
 
+    # Backward-compatible async method name
+    evaluate_batch = curate_batch
+
     async def _curate_single_term(
         self,
         term: str,
@@ -261,8 +270,6 @@ class LLMBatchCurator:
         max_retries: int = 3,
         base_backoff: float = 2.0,
     ) -> Optional[KhmerLinguisticEntry]:
-        import asyncio
-
         if self.rotator.current_key:
             for attempt in range(max_retries):
                 try:
@@ -293,13 +300,18 @@ class LLMBatchCurator:
                         or "quota" in err_msg
                     ):
                         backoff = base_backoff * (2**attempt)
-                        print(
-                            f"[LLMBatchCurator 429 Quota Exceeded] Backing off for {backoff}s (attempt {attempt + 1}/{max_retries})..."
+                        logger.warning(
+                            "[LLMBatchCurator 429 Quota Exceeded] Backing off for %ss (attempt %d/%d)",
+                            backoff,
+                            attempt + 1,
+                            max_retries,
                         )
                         await asyncio.sleep(backoff)
                         self.rotator.rotate_key()
                     else:
-                        print(f"[LLMBatchCurator Gemini Error] for term '{term}': {e}")
+                        logger.error(
+                            "[LLMBatchCurator Gemini Error] for term '%s': %s", term, e
+                        )
                         break
 
         # Deterministic Fallback Generator for test/offline environments

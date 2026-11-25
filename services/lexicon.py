@@ -1,3 +1,7 @@
+try:
+    from services.llm_client import generate_embedding as _canon_generate_embedding
+except ImportError:
+    _canon_generate_embedding = None
 import os
 import re
 import math
@@ -50,31 +54,8 @@ def _sha256_embedding(text: str, dimensions: int = 384) -> List[float]:
     return vec
 
 
-def generate_embedding(text: str, dimensions: int = 384) -> List[float]:
-    """
-    Generate a dense vector embedding for *text*.
-
-    Strategy
-    --------
-    1. Attempt a real embedding via ``GeminiKeyRotator.generate_embedding``
-       (``text-embedding-004`` model, 768-dim truncated/padded to *dimensions*).
-    2. On any exception (no keys configured, API error, network failure) fall
-       back to the deterministic SHA-256 stub so tests and offline deployments
-       always receive a valid, correctly-shaped vector.
-    """
-    if text:
-        try:
-            return gemini_rotator.generate_embedding(text, dimensions=dimensions)
-        except Exception as exc:
-            # Log at debug level – this is expected in test/offline environments
-            import logging
-
-            logging.getLogger(__name__).debug(
-                "[lexicon.generate_embedding] Gemini API unavailable (%s). "
-                "Using SHA-256 fallback.",
-                exc,
-            )
-    return _sha256_embedding(text, dimensions)
+def generate_embedding(*args, **kwargs):
+    return _canon_generate_embedding(*args, **kwargs)
 
 
 def fetch_word(headword: str) -> Optional[dict]:

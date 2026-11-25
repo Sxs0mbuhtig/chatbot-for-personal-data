@@ -4,7 +4,7 @@ import logging
 from typing import Dict, Any, List
 
 from app.corpus.metadata_profiler import DatabaseMetadataProfiler
-from app.corpus.worker_queue import DurableCorpusWorker
+from app.corpus.worker_queue import LedgerCorpusWorker
 from app.corpus.metrics import CorpusQueueMetrics, HealthChecker
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -29,7 +29,7 @@ class EditorInChiefFSM:
 
         logger.info("[FSM Step 3: Execute] Processing batch queues...")
         if urls:
-            worker = DurableCorpusWorker(db_path=self.db_path)
+            worker = LedgerCorpusWorker(db_path=self.db_path)
             await worker.start(urls)
 
         logger.info("[FSM Step 4: Audit] Verifying DLQ and metrics...")

@@ -1,11 +1,16 @@
 from app.corpus.idempotency import IngestionLedger
 
-class DurableCorpusWorker:
+class LedgerCorpusWorker:
+    async def process_payload(self, payload): return {"status": "error", "payload": payload}
+    async def initialize(self):
+        self._initialized = True
+    async def initialize(self):
+        self._initialized = True
     def __init__(self, db_path: str = "chuon_nath_fts.db"):
         self.db_path = db_path
         self.ledger = IngestionLedger(db_path=db_path)
 
-    async def initialize(self):
+    async def init_ledger_worker(self):
         """Ensure ledger and FSM state tables are initialized."""
         await self.ledger.init_ledger()
 

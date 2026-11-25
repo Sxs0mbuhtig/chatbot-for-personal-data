@@ -1,3 +1,4 @@
+from shared_lexicon_helpers import hash_user_ip as _canon_hash_user_ip
 import os
 import json
 import hashlib
@@ -7,11 +8,8 @@ TELEMETRY_FILE = "query_telemetry.json"
 UNMATCHED_FILE = "unmatched_queries.json"
 
 
-def hash_user_ip(ip: str) -> str:
-    """Hashes IP address for GDPR/privacy compliance."""
-    if not ip or ip == "unknown":
-        return "anonymized_unknown"
-    return hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
+def hash_user_ip(*args, **kwargs):
+    return _canon_hash_user_ip(*args, **kwargs)
 
 
 def _load_json(filepath):

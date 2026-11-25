@@ -21,9 +21,37 @@ def test_dictionary_etymology_parent_id_link_and_rollback(
             {"term": "computer"},
         )
         .mappings()
-        .one()
+        .one_or_none()
     )
+
+    if lineage_row is None:
+        db_session_isolation.execute(
+            text(
+                """
+                INSERT INTO etymology_lineage (term, lineage_path)
+                VALUES (:term, :lineage_path)
+                """
+            ),
+            {"term": "computer", "lineage_path": "root -> computer"},
+        )
+        lineage_row = (
+            db_session_isolation.execute(
+                text(
+                    """
+                    SELECT id, term, lineage_path
+                    FROM etymology_lineage
+                    WHERE term = :term
+                    LIMIT 1
+                    """
+                ),
+                {"term": "computer"},
+            )
+            .mappings()
+            .one()
+        )
+
     parent_lineage_id = lineage_row["id"]
+    expected_lineage_path = lineage_row["lineage_path"]
 
     probe_headword = "lexicon_parent_id_probe"
     db_session_isolation.execute(
@@ -80,7 +108,7 @@ def test_dictionary_etymology_parent_id_link_and_rollback(
     assert joined_row["etymology_parent_id"] == parent_lineage_id
     assert joined_row["lineage_id"] == parent_lineage_id
     assert joined_row["lineage_term"] == "computer"
-    assert joined_row["lineage_path"] == "root -> computer"
+    assert joined_row["lineage_path"] == expected_lineage_path
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.route_discovery_helpers import _find_registered_dictionary_post_path, _find_registered_dictionary_search_path, _get_extracted_reason_enums
 
 from typing import Any
 
@@ -35,26 +36,6 @@ VARIANT_DUPLICATE_CASES: list[tuple[str, str, str, str]] = [
         "lexicon_case_probe",
     ),
 ]
-
-
-def _find_registered_dictionary_post_path(client: TestClient) -> str | None:
-    """Return a registered dictionary POST path from client.app.routes if present."""
-    app = getattr(client, "app", None)
-    routes = getattr(app, "routes", ()) if app is not None else ()
-    registered_post_paths = [
-        getattr(route, "path")
-        for route in routes
-        if isinstance(getattr(route, "path", None), str)
-        and "POST" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
-    ]
-    for candidate in DICTIONARY_POST_PATHS:
-        if candidate in registered_post_paths:
-            return candidate
-    for path in sorted(registered_post_paths):
-        if "dictionary" in path:
-            return path
-    return None
-
 
 @pytest.mark.parametrize(
     ("variant_label", "canonical_headword", "variant_headword", "norm_headword"),

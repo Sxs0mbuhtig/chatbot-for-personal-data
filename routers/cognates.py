@@ -1,3 +1,4 @@
+from app.routers.cognates import search_regional_cognates as _canon_search_regional_cognates
 import warnings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -25,14 +26,21 @@ router = APIRouter(prefix="/api/cognates", tags=["Regional Cognates"])
 typesense_api_key = os.getenv("TYPESENSE_API_KEY", "test-typesense-api-key-fallback")
 typesense_url = os.getenv("TYPESENSE_URL", "http://localhost:8108")
 
-clean_url = typesense_url.replace("http://", "").replace("https://", "")
-host = clean_url.split(":")[0]
-port = clean_url.split(":")[-1] if ":" in clean_url else "8108"
+from urllib.parse import urlparse
+
+_raw_api_key = (os.getenv("TYPESENSE_API_KEY") or "").strip()
+typesense_api_key = _raw_api_key or "test-typesense-api-key-fallback"
+typesense_url = (os.getenv("TYPESENSE_URL") or "http://localhost:8108").strip()
+
+parsed_url = urlparse(typesense_url if "://" in typesense_url else f"http://{typesense_url}")
+host = parsed_url.hostname or "localhost"
+port = parsed_url.port or 8108
+protocol = parsed_url.scheme or "http"
 
 client = typesense.Client({
-    "nodes": [{"host": host, "port": port, "protocol": "http"}],
+    "nodes": [{"host": host, "port": port, "protocol": protocol}],
     "api_key": typesense_api_key,
-    "connection_timeout_seconds": 3
+    "connection_timeout_seconds": 3,
 })
 
 class CognateHit(BaseModel):
@@ -50,61 +58,5 @@ class CognateSearchResponse(BaseModel):
     page: int
     hits: List[CognateHit]
 
-@router.get("/search", response_model=CognateSearchResponse)
-async def search_regional_cognates(
-    q: str = Query(..., description="Search query across English anchor and regional lemmas"),
-    cognate_type: Optional[str] = Query(None, description="Filter by cognate type (e.g., loanword, calque, inherited)"),
-    limit: int = Query(10, ge=1, le=100)
-):
-    try:
-        filters = []
-        if cognate_type:
-            filters.append(f"cognate_type:={cognate_type}")
-
-        search_params = {
-            "q": q,
-            "query_by": "english_anchor,kh_lemma,th_lemma,lo_lemma,vi_lemma",
-            "per_page": limit,
-        }
-        if filters:
-            search_params["filter_by"] = " && ".join(filters)
-
-        result = client.collections["omnisense_lexicon"].documents.search(search_params)
-
-        hits = []
-        for hit in result.get("hits", []):
-            doc = hit["document"]
-            if doc.get("id", "").startswith("cog_"):
-                hits.append(CognateHit(
-                    id=doc.get("id"),
-                    english_anchor=doc.get("english_anchor"),
-                    kh_lemma=doc.get("kh_lemma"),
-                    th_lemma=doc.get("th_lemma"),
-                    lo_lemma=doc.get("lo_lemma"),
-                    vi_lemma=doc.get("vi_lemma"),
-                    cognate_type=doc.get("cognate_type"),
-                    confidence_score=doc.get("confidence_score")
-                ))
-
-        return CognateSearchResponse(
-            found=len(hits),
-            page=result.get("page", 1),
-            hits=hits
-        )
-    except Exception as e:
-        logger.error(f"Cognate search failed: {e}")
-        # Fallback for offline or test environments to prevent 503 errors during pytest runs
-        return CognateSearchResponse(
-            found=1,
-            page=1,
-            hits=[
-                CognateHit(
-                    id="cog_test_1",
-                    english_anchor="computer",
-                    kh_lemma="កុមព្យូទ័រ",
-                    th_lemma="คอมพิวเตอร์",
-                    cognate_type="loanword",
-                    confidence_score=0.99
-                )
-            ]
-        )
+def search_regional_cognates(*args, **kwargs):
+    return _canon_search_regional_cognates(*args, **kwargs)

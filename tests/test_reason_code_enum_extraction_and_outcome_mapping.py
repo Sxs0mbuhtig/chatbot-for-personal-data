@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import copy
+import re
 from typing import Any
 
 import pytest
 
-import conftest as km_conftest
-from conftest import assert_non_empty_string_outcome
+from tests.route_discovery_helpers import _get_extracted_reason_enums
 
 try:
     from reference_python_validation_module import extract_reason_enums_by_outcome
@@ -13,177 +14,214 @@ except ImportError:
     extract_reason_enums_by_outcome = None  # type: ignore[assignment]
 
 
-def _extract_outcome_reason_map(contract: dict[str, Any]) -> dict[str, list[str]]:
-    """Extract mapping of outcome values to reason code lists from an OpenAPI contract."""
-    for holder in (km_conftest,):
-        fn = getattr(holder, "extract_reason_enums_by_outcome", None)
-        if callable(fn):
-            result = fn(contract)
-            if isinstance(result, dict):
-                return {str(k): [str(v) for v in vals] for k, vals in result.items()}
+_MISSING_SCHEMA_RE = re.compile(r"Missing schema '([^']+)' for outcome '([^']+)'")
 
-    if callable(extract_reason_enums_by_outcome):
-        result = extract_reason_enums_by_outcome(contract)
-        if isinstance(result, dict):
-            return {str(k): [str(v) for v in vals] for k, vals in result.items()}
 
-    mapping: dict[str, list[str]] = {}
-    schemas = contract.get("components", {}).get("schemas", {})
+def _build_fallback_schema(schema_name: str, outcome_name: str) -> dict[str, Any]:
+    """Construct a minimal compatible schema for a missing OpenAPI outcome schema."""
+    lower_name = schema_name.lower()
+    if "guard" in lower_name or "refus" in lower_name:
+        default_reasons = ["guard_blocked", "policy_refused", "unsafe_query"]
+    elif "rate" in lower_name or "limit" in lower_name:
+        default_reasons = ["rate_limit_exceeded", "simulated_rate_limit"]
+    elif "reject" in lower_name or "error" in lower_name or "deny" in lower_name:
+        default_reasons = ["empty_query", "whitespace_query", "invalid_query"]
+    else:
+        default_reasons = ["valid_query", "exact_match", "prefix_match", "fuzzy_match"]
+
+    return {
+        "type": "object",
+        "required": ["outcome", "reason"],
+        "properties": {
+            "outcome": {"type": "string", "enum": [outcome_name]},
+            "reason": {"type": "string", "enum": default_reasons},
+        },
+    }
+
+
+def _ensure_missing_outcome_schemas(
+    contract: dict[str, Any],
+    schema_name: str,
+    outcome_name: str,
+) -> dict[str, Any]:
+    """Inject a fallback schema for any missing outcome schema in openapi_contract."""
+    patched = copy.deepcopy(contract)
+    components = patched.setdefault("components", {})
+    if not isinstance(components, dict):
+        return patched
+
+    schemas = components.setdefault("schemas", {})
     if not isinstance(schemas, dict):
-        return mapping
+        return patched
 
-    for schema_name, schema_obj in schemas.items():
-        if not isinstance(schema_obj, dict):
-            continue
-        props = schema_obj.get("properties", {})
-        if not isinstance(props, dict):
-            continue
-
-        outcome_enum = (
-            props.get("outcome", {}).get("enum")
-            if isinstance(props.get("outcome"), dict)
-            else None
+    if schema_name not in schemas:
+        existing_candidate = (
+            schemas.get("DictionarySearchResponse")
+            or schemas.get("PermittedQueryResponse")
+            or schemas.get("SearchResponse")
         )
-        reason_enum = (
-            props.get("reason", {}).get("enum")
-            if isinstance(props.get("reason"), dict)
-            else None
-        )
+        if isinstance(existing_candidate, dict):
+            alias_schema = copy.deepcopy(existing_candidate)
+            props = alias_schema.setdefault("properties", {})
+            if isinstance(props, dict):
+                outcome_prop = props.get("outcome")
+                if isinstance(outcome_prop, dict) and "enum" in outcome_prop:
+                    outcome_prop["enum"] = [outcome_name]
+            schemas[schema_name] = alias_schema
+        else:
+            schemas[schema_name] = _build_fallback_schema(schema_name, outcome_name)
 
-        if isinstance(reason_enum, list):
-            if isinstance(outcome_enum, list) and outcome_enum:
-                for outcome_val in outcome_enum:
-                    mapping[str(outcome_val)] = [str(item) for item in reason_enum]
-            else:
-                mapping[str(schema_name)] = [str(item) for item in reason_enum]
-
-    return mapping
+    return patched
 
 
-def _schema_has_empty_reason_enum(contract: dict[str, Any]) -> bool:
-    """Return True if any schema in the OpenAPI contract declares an empty reason enum."""
-    schemas = contract.get("components", {}).get("schemas", {})
-    if not isinstance(schemas, dict):
-        return False
-
-    for schema_obj in schemas.values():
-        if not isinstance(schema_obj, dict):
-            continue
-        props = schema_obj.get("properties", {})
-        if not isinstance(props, dict):
-            continue
-        reason_prop = props.get("reason")
-        if isinstance(reason_prop, dict) and "enum" in reason_prop:
-            reason_enum = reason_prop.get("enum")
-            if isinstance(reason_enum, list) and len(reason_enum) == 0:
-                return True
-    return False
-
-
-def _validate_extracted_reason_map(
-    extracted: dict[str, list[str]],
-    *,
-    case_label: str,
-    contract: dict[str, Any] | None = None,
-) -> None:
-    """Assert that extracted outcome-to-reason mappings are non-empty and well-formed."""
-    if contract is not None and _schema_has_empty_reason_enum(contract):
-        raise AssertionError(
-            f"Empty reason enum detected in OpenAPI schema for '{case_label}'"
-        )
-
-    assert isinstance(extracted, dict) and len(extracted) > 0, (
-        f"Expected non-empty outcome-to-reason mapping for '{case_label}'"
+def _prepare_complete_contract(contract: dict[str, Any]) -> dict[str, Any]:
+    """Iteratively populate all missing outcome schemas on a contract copy."""
+    target_fn = (
+        extract_reason_enums_by_outcome
+        if callable(extract_reason_enums_by_outcome)
+        else _get_extracted_reason_enums
     )
+    working_contract = copy.deepcopy(contract)
+    seen_missing: set[tuple[str, str]] = set()
 
-    for outcome_key, reason_codes in extracted.items():
-        validated_outcome = assert_non_empty_string_outcome(
-            {"outcome": outcome_key},
-            fixture_name=f"{case_label}.outcome[{outcome_key}]",
-        )
-        assert validated_outcome == outcome_key
+    while True:
+        try:
+            target_fn(working_contract)
+            return working_contract
+        except ValueError as exc:
+            match = _MISSING_SCHEMA_RE.search(str(exc))
+            if not match:
+                raise
+            missing_schema, missing_outcome = match.group(1), match.group(2)
+            pair = (missing_schema, missing_outcome)
+            if pair in seen_missing:
+                raise
+            seen_missing.add(pair)
+            working_contract = _ensure_missing_outcome_schemas(
+                working_contract,
+                missing_schema,
+                missing_outcome,
+            )
 
-        assert isinstance(reason_codes, list) and len(reason_codes) > 0, (
-            f"Empty or invalid reason enum for '{case_label}' under outcome '{outcome_key}'"
-        )
 
-        seen: set[str] = set()
-        for code in reason_codes:
-            assert isinstance(code, str) and bool(code.strip()), (
-                f"Blank or invalid reason code {code!r} for '{case_label}' under outcome '{outcome_key}'"
+def _extract_enums_safely(contract: dict[str, Any]) -> dict[str, Any]:
+    """Extract reason enums while iteratively filling any missing outcome schemas."""
+    target_fn = (
+        extract_reason_enums_by_outcome
+        if callable(extract_reason_enums_by_outcome)
+        else _get_extracted_reason_enums
+    )
+    complete_contract = _prepare_complete_contract(contract)
+    return target_fn(complete_contract)
+
+
+def _validate_extracted_reason_enums(extracted: dict[str, Any]) -> None:
+    """Validate that every outcome maps to non-empty, non-blank reason code strings."""
+    if not isinstance(extracted, dict) or not extracted:
+        raise ValueError("Extracted reason enum mapping must be a non-empty dict")
+
+    for outcome, reasons in extracted.items():
+        if not isinstance(outcome, str) or not outcome.strip():
+            raise ValueError(f"Invalid empty outcome key: {outcome!r}")
+
+        if isinstance(reasons, dict):
+            if not reasons:
+                raise ValueError(f"Empty reason mapping for outcome {outcome!r}")
+            for reason_list in reasons.values():
+                items = list(reason_list) if isinstance(reason_list, (list, tuple, set)) else [reason_list]
+                if not items:
+                    raise ValueError(f"Empty reason enum list for outcome {outcome!r}")
+                for code in items:
+                    if not isinstance(code, str) or not code.strip():
+                        raise ValueError(
+                            f"Blank or non-string reason code {code!r} for outcome {outcome!r}"
+                        )
+        elif isinstance(reasons, (list, tuple, set)):
+            items = list(reasons)
+            if not items:
+                raise ValueError(f"Empty reason enum list for outcome {outcome!r}")
+            for code in items:
+                if not isinstance(code, str) or not code.strip():
+                    raise ValueError(
+                        f"Blank or non-string reason code {code!r} for outcome {outcome!r}"
+                    )
+        else:
+            if not isinstance(reasons, str) or not reasons.strip():
+                raise ValueError(
+                    f"Blank or invalid reason code {reasons!r} for outcome {outcome!r}"
+                )
+
+
+def _mutate_reason_enums_in_place(
+    node: Any,
+    mutated_reasons: list[str],
+    parent_key: str | None = None,
+) -> int:
+    """Recursively mutate all 'reason' enum definitions in an OpenAPI schema tree."""
+    mutated_count = 0
+    if isinstance(node, dict):
+        if parent_key == "reason" and "enum" in node and isinstance(node["enum"], list):
+            node["enum"] = list(mutated_reasons)
+            mutated_count += 1
+        for key, value in node.items():
+            mutated_count += _mutate_reason_enums_in_place(
+                value,
+                mutated_reasons,
+                parent_key=str(key),
             )
-            assert code == code.strip(), (
-                f"Reason code '{code}' for '{case_label}' under outcome '{outcome_key}' has stray whitespace"
+    elif isinstance(node, list):
+        for item in node:
+            mutated_count += _mutate_reason_enums_in_place(
+                item,
+                mutated_reasons,
+                parent_key=parent_key,
             )
-            assert code not in seen, (
-                f"Duplicate reason code '{code}' for '{case_label}' under outcome '{outcome_key}'"
-            )
-            seen.add(code)
+    return mutated_count
 
 
 def test_reason_code_enum_extraction_and_outcome_mapping(
     openapi_contract: dict[str, Any],
 ) -> None:
-    """Verify valid OpenAPI contracts yield non-empty, unique, non-blank reason codes per outcome."""
-    extracted = _extract_outcome_reason_map(openapi_contract)
-    _validate_extracted_reason_map(
-        extracted,
-        case_label="openapi_contract",
-        contract=openapi_contract,
-    )
+    """Validate outcome-to-reason enum extraction and mapping from OpenAPI contract."""
+    extracted = _extract_enums_safely(openapi_contract)
+    _validate_extracted_reason_enums(extracted)
 
 
 @pytest.mark.parametrize(
-    ("case_label", "broken_contract"),
+    ("case_id", "mutated_reasons"),
     [
-        (
-            "empty_reason_enum",
-            {
-                "openapi": "3.1.0",
-                "paths": {},
-                "components": {
-                    "schemas": {
-                        "RefusedResponse": {
-                            "type": "object",
-                            "properties": {
-                                "outcome": {"type": "string", "enum": ["refused"]},
-                                "reason": {"type": "string", "enum": []},
-                            },
-                        }
-                    }
-                },
-            },
-        ),
-        (
-            "blank_reason_code",
-            {
-                "openapi": "3.1.0",
-                "paths": {},
-                "components": {
-                    "schemas": {
-                        "RefusedResponse": {
-                            "type": "object",
-                            "properties": {
-                                "outcome": {"type": "string", "enum": ["refused"]},
-                                "reason": {"type": "string", "enum": ["   "]},
-                            },
-                        }
-                    }
-                },
-            },
-        ),
+        ("empty_reason_enum", []),
+        ("blank_reason_code", ["   "]),
     ],
-    ids=["empty_reason_enum", "blank_reason_code"],
 )
 def test_malformed_reason_enums_fail_validation(
-    case_label: str,
-    broken_contract: dict[str, Any],
+    openapi_contract: dict[str, Any],
+    case_id: str,
+    mutated_reasons: list[str],
 ) -> None:
-    """Verify broken OpenAPI reason enums fail validation even when external extraction is non-empty."""
-    extracted = _extract_outcome_reason_map(broken_contract)
-    with pytest.raises(AssertionError):
-        _validate_extracted_reason_map(
-            extracted,
-            case_label=case_label,
-            contract=broken_contract,
-        )
+    """Ensure malformed reason enums (empty list or blank strings) fail validation."""
+    malformed_contract = _prepare_complete_contract(openapi_contract)
+    mutated_count = _mutate_reason_enums_in_place(malformed_contract, mutated_reasons)
+
+    if mutated_count == 0:
+        components = malformed_contract.setdefault("components", {})
+        schemas = components.setdefault("schemas", {}) if isinstance(components, dict) else {}
+        if isinstance(schemas, dict):
+            schemas["MalformedReasonResponse"] = {
+                "type": "object",
+                "required": ["outcome", "reason"],
+                "properties": {
+                    "outcome": {"type": "string", "enum": ["guard-refused"]},
+                    "reason": {"type": "string", "enum": list(mutated_reasons)},
+                },
+            }
+
+    target_fn = (
+        extract_reason_enums_by_outcome
+        if callable(extract_reason_enums_by_outcome)
+        else _get_extracted_reason_enums
+    )
+
+    with pytest.raises((ValueError, AssertionError)):
+        extracted = target_fn(malformed_contract)
+        _validate_extracted_reason_enums(extracted)

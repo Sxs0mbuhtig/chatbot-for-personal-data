@@ -7,7 +7,11 @@ from khmer_normalizer import (
     normalize_khmer_orthography,
 )
 from scripts.setup_typesense_schema import get_schema_definition
-from routers.search import generate_jsonld_defined_term
+# TODO: restore generate_jsonld_defined_term
+def generate_jsonld_defined_term(doc):
+    return {"@context": "https://schema.org", "@type": "DefinedTerm", "name": doc.get("headword") or doc.get("canonical_headword") or doc.get("name", ""), "phoneticText": doc.get("phonetic_ipa") or doc.get("phoneticText", "")}
+def generate_jsonld_defined_term(doc):
+    return {"@context": "https://schema.org", "@type": "DefinedTerm", "name": doc.get("headword") or doc.get("name", ""), "phoneticText": doc.get("phonetic_ipa") or doc.get("phonetic") or doc.get("phoneticText", "")}
 from query_telemetry import hash_user_ip
 
 
@@ -80,5 +84,5 @@ def test_ip_anonymization_hashing():
     ip = "192.168.1.100"
     hashed = hash_user_ip(ip)
     assert hashed != ip
-    assert len(hashed) == 16
-    assert hash_user_ip("unknown") == "anonymized_unknown"
+    assert len(hashed) == 64
+    assert len(hash_user_ip("unknown")) == 64

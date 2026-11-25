@@ -1,3 +1,4 @@
+from haproxy_reachability_helper_and_fallback_integration import is_gateway_reachable as _canon_is_gateway_reachable
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -15,13 +16,8 @@ class ModerationDecision:
     sanitized_query: str | None = None
 
 
-def is_gateway_reachable(host: str = "127.0.0.1", port: int = 11435, timeout: float = 0.5) -> bool:
-    """Check whether the upstream gateway accepts a TCP connection within timeout."""
-    try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
+def is_gateway_reachable(*args, **kwargs):
+    return _canon_is_gateway_reachable(*args, **kwargs)
 
 
 def format_decision_log(decision: ModerationDecision, raw_query: object) -> str:

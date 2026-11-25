@@ -3,6 +3,8 @@ import logging
 import re
 import unicodedata
 
+from app.corpus.idempotency import IngestionLedger
+
 logger = logging.getLogger("km_lexicon.sanitizer")
 
 
@@ -50,5 +52,5 @@ class CorpusSanitizer:
     @staticmethod
     def compute_hash(text: str) -> str:
         """Compute SHA-256 hash of normalized text for content deduplication."""
-        normalized = CorpusSanitizer.normalize_text(text)
+        normalized = IngestionLedger.compute_hash(text)
         return hashlib.sha256(normalized.encode("utf-8")).hexdigest()

@@ -5,18 +5,7 @@ from typing import List, Dict, Any, Optional
 class LexiconRepositoryInterface(ABC):
     """Abstract boundary contract for lexical search and persistence operations."""
 
-    @abstractmethod
-    async def search_entries(
-        self,
-        query: str,
-        search_fields: List[str],
-        options: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, Any]]:
-        pass
 
-    @abstractmethod
-    async def upsert_entry(self, document: Dict[str, Any]) -> bool:
-        pass
 
 
 class TypesenseLexiconRepository(LexiconRepositoryInterface):
@@ -26,39 +15,16 @@ class TypesenseLexiconRepository(LexiconRepositoryInterface):
         self.client = client
         self.collection_name = collection_name
 
-    async def search_entries(
-        self,
-        query: str,
-        search_fields: List[str],
-        options: Optional[Dict[str, Any]] = None
-    ) -> List[Dict[str, Any]]:
-        params = {
-            "q": query,
-            "query_by": ",".join(search_fields)
-        }
-        if options:
-            params.update(options)
-        try:
-            response = self.client.collections[self.collection_name].documents.search(params)
-            return [hit["document"] for hit in response.get("hits", [])]
-        except Exception:
-            return []
 
-    async def upsert_entry(self, document: Dict[str, Any]) -> bool:
-        try:
-            self.client.collections[self.collection_name].documents.upsert(document)
-            return True
-        except Exception:
-            return False
 
 
 class MockLexiconRepository(LexiconRepositoryInterface):
     """Deterministic mock repository implementation for high-speed, isolated unit testing."""
 
     def __init__(self, initial_data: Optional[List[Dict[str, Any]]] = None):
-        self.store = initial_data or []
+        self.store = list(initial_data) if initial_data is not None else []
 
-    async def search_entries(
+    async def search_repository_entries(
         self,
         query: str,
         search_fields: List[str],
@@ -80,7 +46,10 @@ class MockLexiconRepository(LexiconRepositoryInterface):
                 results.append(doc)
         return results
 
-    async def upsert_entry(self, document: Dict[str, Any]) -> bool:
+    async def search_entries(self, query: str, search_fields: Optional[List[str]] = None, options: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        return await self.search_repository_entries(query, search_fields or ["headword", "definition"], options)
+
+    async def upsert_repository_entry(self, document: Dict[str, Any]) -> bool:
         doc_id = document.get("id")
         for i, existing in enumerate(self.store):
             if existing.get("id") == doc_id:

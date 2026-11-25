@@ -13,7 +13,7 @@ class RequestWiretapperMiddleware(BaseHTTPMiddleware):
         start_time = time.time()
         call_logs = []
 
-        def trace_calls(frame, event, arg):
+        def _request_trace_calls(frame, event, arg):
             if event == 'call':
                 co = frame.f_code
                 filename = co.co_filename
@@ -25,11 +25,13 @@ class RequestWiretapperMiddleware(BaseHTTPMiddleware):
                         "function": func_name,
                         "line": frame.f_lineno
                     })
-            return trace_calls
+            return _request_trace_calls
 
         # Activate trace for the duration of the request lifecycle
         original_tracer = sys.gettrace()
-        sys.settrace(trace_calls)
+        sys.settrace(_request_trace_calls)
+
+        response = None
 
         try:
             response = await call_next(request)

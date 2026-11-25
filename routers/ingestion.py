@@ -20,10 +20,10 @@ class PayloadRequest(BaseModel):
 
 @router.post("/ingest")
 async def ingest_corpus_payload(request: Request, body: PayloadRequest):
-    """Endpoint to ingest new corpus payloads through the idempotent DurableCorpusWorker."""
+    """Endpoint to ingest new corpus payloads through the idempotent LedgerCorpusWorker."""
     worker = getattr(request.app.state, "corpus_worker", None)
     if not worker:
-        raise HTTPException(status_code=500, detail="DurableCorpusWorker not initialized in app state.")
+        raise HTTPException(status_code=500, detail="LedgerCorpusWorker not initialized in app state.")
 
     result = await worker.process_payload(body.payload, source_url=body.source_url)
     return result

@@ -32,7 +32,7 @@ class AdaptiveConcurrencyController:
         mem_threshold: float = 85.0,
         poll_interval: float = 2.0,
         typesense_client: Optional[Any] = None,
-        log_path: str = "/var/log/km_lexicon/concurrency_scaling.log"
+        log_path: str = "/tmp/km_lexicon/concurrency_scaling.log"
     ):
         self.min_concurrency = min_concurrency
         self.max_concurrency = max_concurrency

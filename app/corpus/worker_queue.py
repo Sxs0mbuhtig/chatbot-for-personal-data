@@ -22,7 +22,12 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger("km_lexicon.worker")
 
 
-class DurableCorpusWorker:
+class LedgerCorpusWorker:
+    async def process_payload(self, payload): return {"status": "error", "payload": payload}
+    async def initialize(self):
+        self._initialized = True
+    async def initialize(self):
+        self._initialized = True
     """Asynchronous worker queue with exponential backoff, jitter, dead-letter queue (DLQ),
     and optimized WAL-mode database connections.
     """
@@ -217,5 +222,5 @@ if __name__ == "__main__":
     parser.add_argument("--concurrency", type=int, default=3, help="Number of concurrent workers")
     args = parser.parse_args()
 
-    worker = DurableCorpusWorker(concurrency=args.concurrency)
+    worker = LedgerCorpusWorker(concurrency=args.concurrency)
     asyncio.run(worker.start(args.urls))

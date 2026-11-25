@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from main import app
 
 # Instantiate TestClient explicitly to avoid pytest fixture name collision
-client = TestClient(app)
+# client = TestClient(app)
 
 TEST_DB = "test_km_lexicon.db"
 

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.route_discovery_helpers import _find_registered_dictionary_post_path, _find_registered_dictionary_search_path, _get_extracted_reason_enums
 
 from typing import Any
 
@@ -27,26 +28,6 @@ NON_PERMITTED_REQUEST_CASES: list[tuple[str, dict[str, Any]]] = [
         {"q": "computer", "simulate_rate_limit": "1"},
     ),
 ]
-
-
-def _find_registered_dictionary_search_path(client: TestClient) -> str | None:
-    """Return a registered GET dictionary search route from client.app.routes if mounted."""
-    app = getattr(client, "app", None)
-    routes = getattr(app, "routes", ()) if app is not None else ()
-    registered_get_paths = [
-        getattr(route, "path")
-        for route in routes
-        if isinstance(getattr(route, "path", None), str)
-        and "GET" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
-    ]
-    for candidate in DICTIONARY_SEARCH_PATHS:
-        if candidate in registered_get_paths:
-            return candidate
-    for path in sorted(registered_get_paths):
-        if "dictionary" in path and "search" in path:
-            return path
-    return None
-
 
 def _allowed_reasons_for_outcome(
     openapi_contract: dict[str, Any],

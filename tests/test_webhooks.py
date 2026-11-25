@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock, patch
 from main import app
 from routers import events
 
-@pytest.fixture
-def client():
-    """Provides a fresh TestClient instance for FastAPI routing tests."""
-    with TestClient(app) as c:
-        yield c
+#@pytest.fixture
+#def client():
+    #"""Provides a fresh TestClient instance for FastAPI routing tests."""
+    #with TestClient(app) as c:
+        #yield c
 
 def test_webhook_trigger_success(client):
     """Verify that posting a valid payload to the webhook endpoint wakes up the daemon successfully."""

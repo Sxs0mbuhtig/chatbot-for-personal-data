@@ -1,4 +1,5 @@
 from __future__ import annotations
+from extract_reason_enums_by_outcome import extract_reason_enums_by_outcome as _canon_extract_reason_enums_by_outcome
 
 import json
 import os
@@ -272,37 +273,8 @@ def load_openapi_contract(
     return validated
 
 
-def extract_reason_enums_by_outcome(contract: dict[str, Any]) -> dict[str, list[str]]:
-    """Extract outcome -> allowed reason enum codes from an OpenAPI contract."""
-    mapping: dict[str, list[str]] = {}
-    schemas = contract.get("components", {}).get("schemas", {})
-    if isinstance(schemas, dict):
-        for schema_name, schema_obj in schemas.items():
-            if not isinstance(schema_obj, dict):
-                continue
-            props = schema_obj.get("properties", {})
-            if not isinstance(props, dict):
-                continue
-
-            outcome_prop = props.get("outcome", {})
-            reason_prop = props.get("reason", {})
-            outcome_enum = (
-                outcome_prop.get("enum") if isinstance(outcome_prop, dict) else None
-            )
-            reason_enum = (
-                reason_prop.get("enum") if isinstance(reason_prop, dict) else None
-            )
-
-            if isinstance(reason_enum, list) and reason_enum:
-                if isinstance(outcome_enum, list) and outcome_enum:
-                    for outcome_val in outcome_enum:
-                        mapping[str(outcome_val)] = [str(code) for code in reason_enum]
-                else:
-                    mapping[str(schema_name)] = [str(code) for code in reason_enum]
-
-    if not mapping:
-        return {k: list(v) for k, v in DEFAULT_REASON_ENUMS_BY_OUTCOME.items()}
-    return mapping
+def extract_reason_enums_by_outcome(*args, **kwargs):
+    return _canon_extract_reason_enums_by_outcome(*args, **kwargs)
 
 
 def load_json_fixture(fixture_path: Path) -> dict[str, Any]:

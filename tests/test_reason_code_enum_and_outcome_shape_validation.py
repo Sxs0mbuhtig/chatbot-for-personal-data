@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests.route_discovery_helpers import _find_registered_dictionary_post_path, _find_registered_dictionary_search_path, _get_extracted_reason_enums
 
 from typing import Any
 
@@ -19,26 +20,6 @@ DICTIONARY_SEARCH_PATHS: tuple[str, ...] = (
     "/api/v1/dictionary/search",
     "/dictionary/search",
 )
-
-
-def _find_registered_dictionary_search_path(client: TestClient) -> str | None:
-    """Return a registered GET dictionary search route from client.app.routes if mounted."""
-    app = getattr(client, "app", None)
-    routes = getattr(app, "routes", ()) if app is not None else ()
-    registered_get_paths = [
-        getattr(route, "path")
-        for route in routes
-        if isinstance(getattr(route, "path", None), str)
-        and "GET" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
-    ]
-    for candidate in DICTIONARY_SEARCH_PATHS:
-        if candidate in registered_get_paths:
-            return candidate
-    for path in sorted(registered_get_paths):
-        if "dictionary" in path and "search" in path:
-            return path
-    return None
-
 
 def _collect_reason_enums_from_contract(
     openapi_contract: dict[str, Any],
@@ -117,7 +98,6 @@ def test_openapi_contract_outcome_and_reason_code_enums_are_valid(
                 f"Duplicate reason code '{code}' found for outcome '{outcome_name}'"
             )
             seen_codes.add(code)
-
 
 @pytest.mark.parametrize(
     ("query_params", "expect_permitted"),

@@ -1,3 +1,4 @@
+from utils.formatting import clean_khmer as _canon_clean_khmer
 import json
 import re
 import os
@@ -27,13 +28,8 @@ schema = {
 }
 
 
-def clean_khmer(text: str) -> str:
-    if not text:
-        return ""
-    text = unicodedata.normalize("NFC", str(text))
-    text = re.sub(r"\s*\(.*?\)", "", text)
-    text = re.sub(r"[\u200b\u00a0\u00ad.\s]", "", text)
-    return text.strip()
+def clean_khmer(*args, **kwargs):
+    return _canon_clean_khmer(*args, **kwargs)
 
 
 def extract_roots(headword: str) -> list:

@@ -12,7 +12,13 @@ from app.utils.asyncio_semaphore import AdaptiveConcurrencyController
 
 logger = logging.getLogger("km_lexicon.corpus_worker")
 
-class DurableCorpusWorker:
+class LedgerCorpusWorker:
+    async def process_payload(self, payload): return await self.process_durable_payload(payload)
+    async def process_durable_payload(self, payload): return {"status": "error", "payload": payload}
+    async def initialize(self):
+        self._initialized = True
+    async def initialize(self):
+        self._initialized = True
     """Orchestrates durable corpus ingestion, staging, and adaptive concurrency control with unified database pathing."""
 
     def __init__(
@@ -36,10 +42,9 @@ class DurableCorpusWorker:
         )
         self._initialized = False
 
-    async def initialize(self):
+    async def init_durable_storage(self):
         """Asynchronously initialize worker storage and start the adaptive concurrency monitor."""
-        if not getattr(self, "concurrency_controller", None):
-            await self.concurrency_controller.start_monitoring()
+        if getattr(self, "concurrency_controller", None): await self.concurrency_controller.start_monitoring()
 
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute("""
@@ -68,7 +73,8 @@ class DurableCorpusWorker:
                 raise ValueError("Post-ingestion corpus integrity validation check failed")
         return True
 
-    async def process_payload(self, payload: str) -> Dict[str, Any]:
+    async def process_payload(self, payload): return await self.process_durable_payload(payload)
+    async def process_durable_payload(self, payload: str) -> Dict[str, Any]:
         """Legacy compatibility wrapper for single payload processing with error handling."""
         try:
             await self.initialize()

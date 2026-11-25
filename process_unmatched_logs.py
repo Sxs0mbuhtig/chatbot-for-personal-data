@@ -1,3 +1,4 @@
+from shared_lexicon_helpers import hash_user_ip as _canon_hash_user_ip
 import os
 import sys
 import json
@@ -14,11 +15,8 @@ STAGED_OUTPUT_DIR = "data"
 STAGED_OUTPUT_FILE = os.path.join(STAGED_OUTPUT_DIR, "staged_definitions.json")
 
 
-def hash_user_ip(ip: str) -> str:
-    """Anonymizes raw client IP address using SHA-256 with a daily salt."""
-    if not ip or ip == "unknown":
-        return "anonymized_unknown"
-    return hashlib.sha256(ip.encode("utf-8")).hexdigest()[:16]
+def hash_user_ip(*args, **kwargs):
+    return _canon_hash_user_ip(*args, **kwargs)
 
 
 def aggregate_unmatched_queries(min_occurrences: int = 3) -> List[str]:

@@ -1,58 +1,21 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
-
-def load_openapi_document(spec_path: Path) -> dict[str, Any]:
-    raw_text = spec_path.read_text(encoding="utf-8")
-    if spec_path.suffix.lower() == ".json":
-        data = json.loads(raw_text)
-    else:
-        data = yaml.safe_load(raw_text)
-    if not isinstance(data, dict):
-        raise ValueError(f"OpenAPI document must be a mapping: {spec_path}")
-    return data
-
-
-def _resolve_ref(node: Any, root: dict[str, Any], seen: set[str] | None = None) -> Any:
-    if not isinstance(node, dict) or "$ref" not in node:
-        return node
-    ref = node["$ref"]
-    if not isinstance(ref, str) or not ref.startswith("#/"):
-        raise ValueError(f"Unsupported $ref target: {ref!r}")
-    visited = set(seen or ())
-    if ref in visited:
-        raise ValueError(f"Cyclic $ref detected: {ref}")
-    visited.add(ref)
-
-    target: Any = root
-    for part in ref[2:].split("/"):
-        unescaped = part.replace("~1", "/").replace("~0", "~")
-        if not isinstance(target, dict) or unescaped not in target:
-            raise KeyError(f"Unresolved $ref path '{ref}' at segment '{unescaped}'")
-        target = target[unescaped]
-    return _resolve_ref(target, root, visited)
+from extract_reason_enums_by_outcome import _resolve_ref, load_openapi_document
 
 
 def extract_nested_item_field_rules(
     spec_path: Path,
-    permitted_schema_name: str = "PermittedQueryResponse",
-    collection_fields: tuple[str, ...] = ("cognates", "regional"),
+    collection_fields: tuple[str, ...] = ("cognates",),
 ) -> dict[str, dict[str, list[str]]]:
     spec = load_openapi_document(spec_path)
     schemas = spec.get("components", {}).get("schemas", {})
-    if not isinstance(schemas, dict) or permitted_schema_name not in schemas:
-        raise ValueError(f"Missing permitted schema '{permitted_schema_name}' in OpenAPI spec")
-
-    permitted_schema = _resolve_ref(schemas[permitted_schema_name], spec)
-    entries_prop = _resolve_ref(permitted_schema.get("properties", {}).get("entries", {}), spec)
-    entry_item_schema = _resolve_ref(entries_prop.get("items", {}), spec)
-    entry_props = entry_item_schema.get("properties", {})
+    entry_schema = _resolve_ref(schemas.get("LexiconEntry", {}), spec)
+    entry_props = entry_schema.get("properties", {}) if isinstance(entry_schema, dict) else {}
 
     rules: dict[str, dict[str, list[str]]] = {}
     for field_name in collection_fields:

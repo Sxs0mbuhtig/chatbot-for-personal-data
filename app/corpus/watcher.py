@@ -39,7 +39,7 @@ class CorpusWatcherDaemon:
         })
         self.indexer = CorpusIndexer(ts_client=self.ts_client, storage=self.storage)
 
-    async def initialize(self):
+    async def init_watcher(self):
         await self.storage.init_db()
         await self.indexer.ensure_collection()
         logger.info("Corpus Watcher daemon initialized successfully.")
@@ -75,7 +75,7 @@ class CorpusWatcherDaemon:
         await self.indexer.index_batch(batch_size=50)
 
     async def run(self, initial_urls: list[str]):
-        await self.initialize()
+        await self.init_watcher()
         while True:
             try:
                 logger.info("Running scheduled corpus ingestion poll...")

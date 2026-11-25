@@ -87,9 +87,6 @@ class LinguisticContext(BaseModel):
     boundary_note_km: str = Field(default="")
     educational_explanation_km: str = Field(default="")
 
-    @property
-    def register(self) -> str:
-        return self.register_type
 
 
 class ExpressiveDigestionResult(BaseModel):

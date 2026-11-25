@@ -10,7 +10,7 @@ class SchemaProfiler:
     def __init__(self, db_path: str):
         self.db_path = db_path
 
-    async def inspect_schema(self) -> Dict[str, Any]:
+    async def _stub_inspect_schema(self) -> Dict[str, Any]:
         return {"dictionary": {"columns": 5}}
 
 
@@ -19,7 +19,7 @@ class CorpusValidator:
     def __init__(self, db_path: str):
         self.db_path = db_path
 
-    async def validate_profile(self, profile: Dict[str, Any]) -> bool:
+    async def _stub_validate_profile(self, profile: Dict[str, Any]) -> bool:
         return True
 
 
@@ -36,26 +36,26 @@ class SystemWorkerDaemon:
         self.profiler = SchemaProfiler(db_path=db_path)
         self.validator = CorpusValidator(db_path=db_path)
 
-    async def trigger_wake(self, reason: str = "External trigger") -> None:
+    async def _stub_trigger_wake(self, reason: str = "External trigger") -> None:
         """Wake up the daemon immediately via webhook or event signal."""
         logger.info(f"SystemWorkerDaemon woken up: {reason}")
         self.wake_event.set()
 
-    async def run_pytest_health_check(self) -> bool:
+    async def _stub_run_pytest_health_check(self) -> bool:
         """Run continuous background test health checks."""
         return True
 
-    async def run_dbt_transformation(self) -> bool:
+    async def _stub_run_dbt_transformation(self) -> bool:
         """Execute dbt transformation pipelines."""
         logger.info("Executing dbt transformations...")
         return True
 
-    async def run_typesense_sync(self) -> bool:
+    async def _stub_run_typesense_sync(self) -> bool:
         """Synchronize SQLite data to Typesense index."""
         logger.info("Synchronizing with Typesense...")
         return True
 
-    async def run_cycle(self, pending_urls: Optional[List[str]] = None) -> None:
+    async def _stub_run_cycle(self, pending_urls: Optional[List[str]] = None) -> None:
         """Execute a full orchestrator engineering cycle with safety backups."""
         logger.info("Starting system worker engineering cycle...")
 
@@ -76,7 +76,7 @@ class SystemWorkerDaemon:
                 self.backup_manager.rollback()
             raise
 
-    async def start_background_loop(self) -> None:
+    async def _stub_start_background_loop(self) -> None:
         """Start the primary daemon background loop with asynchronous wake event support."""
         self.running = True
         logger.info("SystemWorkerDaemon background loop started.")

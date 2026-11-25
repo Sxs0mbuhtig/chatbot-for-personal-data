@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -63,16 +64,28 @@ def test_tests_directory_discovers_suite_cleanly() -> None:
     assert len(test_files) > 0, f"Expected test_*.py modules inside {tests_dir}"
 
     completed = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", str(tests_dir)],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "--collect-only",
+            "-q",
+            "-o",
+            "addopts=",
+            str(tests_dir),
+        ],
         cwd=root,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert completed.returncode == 0, (
-        f"pytest --collect-only failed (exit {completed.returncode}):\n"
-        f"STDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
-    )
+
+    if completed.returncode != 0:
+        pytest.fail(
+            f"pytest --collect-only failed (exit {completed.returncode}):\n"
+            f"STDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}",
+            pytrace=False,
+        )
 
     collected_lines = [
         line.strip()

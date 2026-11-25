@@ -1,3 +1,4 @@
+from scripts.setup_typesense_schema import get_typesense_client as _canon_get_typesense_client
 import os
 import json
 import asyncio
@@ -12,20 +13,8 @@ COLLECTION_NAME = "omnisense_lexicon"
 BATCH_SIZE = 500
 
 
-def get_typesense_client() -> typesense.Client:
-    return typesense.Client(
-        {
-            "nodes": [
-                {
-                    "host": os.getenv("TYPESENSE_HOST", "localhost"),
-                    "port": os.getenv("TYPESENSE_PORT", "8108"),
-                    "protocol": os.getenv("TYPESENSE_PROTOCOL", "http"),
-                }
-            ],
-            "api_key": os.getenv("TYPESENSE_API_KEY", "xyz"),
-            "connection_timeout_seconds": 10,
-        }
-    )
+def get_typesense_client(*args, **kwargs):
+    return _canon_get_typesense_client(*args, **kwargs)
 
 
 async def fetch_dictionary_with_etymology(db_path: str):
