@@ -1,0 +1,1005 @@
+{
+  "components": {
+    "schemas": {
+      "CurationResponse": {
+        "properties": {
+          "auto_index": {
+            "title": "Auto Index",
+            "type": "boolean"
+          },
+          "curated_entries": {
+            "items": {
+              "$ref": "#/components/schemas/KhmerLinguisticEntry"
+            },
+            "title": "Curated Entries",
+            "type": "array"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "indexed_count": {
+            "title": "Indexed Count",
+            "type": "integer"
+          },
+          "min_hits": {
+            "title": "Min Hits",
+            "type": "integer"
+          },
+          "processed_count": {
+            "title": "Processed Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "min_hits",
+          "auto_index",
+          "processed_count",
+          "indexed_count",
+          "curated_entries"
+        ],
+        "title": "CurationResponse",
+        "type": "object"
+      },
+      "EdgeCreate": {
+        "properties": {
+          "confidence_score": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence Score",
+            "type": "number"
+          },
+          "morphological_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Morphological Note"
+          },
+          "relation_type": {
+            "description": "borrowing, derivation, compound_component, cognate",
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "source_lexicon_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Lexicon Id"
+          },
+          "source_root_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Root Id"
+          },
+          "target_lexicon_id": {
+            "title": "Target Lexicon Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_lexicon_id",
+          "relation_type"
+        ],
+        "title": "EdgeCreate",
+        "type": "object"
+      },
+      "EtymologyNode": {
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "gloss_definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Definition or gloss",
+            "title": "Gloss Definition"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Language code, e.g., sa, pi",
+            "title": "Language Code"
+          },
+          "lemma_original": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Original script lemma, e.g., धर्म",
+            "title": "Lemma Original"
+          },
+          "parent_lex_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID from lexicon_entries if intermediate parent",
+            "title": "Parent Lex Id"
+          },
+          "relation": {
+            "description": "Relation type: borrowing, derivation, compound_component, cognate",
+            "title": "Relation",
+            "type": "string"
+          },
+          "root_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID from etymological_roots if root source",
+            "title": "Root Id"
+          },
+          "target_lex_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID of the target Khmer lexicon entry",
+            "title": "Target Lex Id"
+          },
+          "transliteration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transliteration, e.g., dharma",
+            "title": "Transliteration"
+          }
+        },
+        "required": [
+          "depth",
+          "relation"
+        ],
+        "title": "EtymologyNode",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoricalContext": {
+        "properties": {
+          "boundary_note_km": {
+            "description": "Historical orthographic or usage boundary note in Khmer",
+            "title": "Boundary Note Km",
+            "type": "string"
+          },
+          "educational_explanation_km": {
+            "description": "Educational explanation in Khmer",
+            "title": "Educational Explanation Km",
+            "type": "string"
+          }
+        },
+        "required": [
+          "boundary_note_km",
+          "educational_explanation_km"
+        ],
+        "title": "HistoricalContext",
+        "type": "object"
+      },
+      "KhmerLinguisticEntry": {
+        "properties": {
+          "canonical_headword": {
+            "description": "Canonical standard headword form",
+            "title": "Canonical Headword",
+            "type": "string"
+          },
+          "confidence_score": {
+            "default": 0.9,
+            "description": "AI confidence score",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence Score",
+            "type": "number"
+          },
+          "definition_km": {
+            "description": "Khmer language dictionary definition",
+            "title": "Definition Km",
+            "type": "string"
+          },
+          "etymology_type": {
+            "default": "Colloquial Khmer",
+            "description": "Etymological origin classification",
+            "title": "Etymology Type",
+            "type": "string"
+          },
+          "historical_context": {
+            "$ref": "#/components/schemas/HistoricalContext"
+          },
+          "input_term": {
+            "description": "Raw input query string",
+            "title": "Input Term",
+            "type": "string"
+          },
+          "is_chuon_nath_standard": {
+            "default": false,
+            "description": "Whether entry exists in Chuon Nath dictionary",
+            "title": "Is Chuon Nath Standard",
+            "type": "boolean"
+          },
+          "norm_root": {
+            "description": "Normalized root form",
+            "title": "Norm Root",
+            "type": "string"
+          },
+          "phonetic_spelling": {
+            "description": "Khmer phonetic pronunciation spelling",
+            "title": "Phonetic Spelling",
+            "type": "string"
+          },
+          "phonetic_variants": {
+            "description": "Phonetic spelling variants",
+            "items": {
+              "type": "string"
+            },
+            "title": "Phonetic Variants",
+            "type": "array"
+          },
+          "pos": {
+            "default": "ន.",
+            "description": "Part of speech tag",
+            "title": "Pos",
+            "type": "string"
+          },
+          "register": {
+            "default": "colloquial_general",
+            "description": "Linguistic register category",
+            "title": "Register",
+            "type": "string"
+          },
+          "synonyms": {
+            "description": "Khmer synonyms",
+            "items": {
+              "type": "string"
+            },
+            "title": "Synonyms",
+            "type": "array"
+          },
+          "usage_examples": {
+            "description": "Usage example sentences in Khmer",
+            "items": {
+              "type": "string"
+            },
+            "title": "Usage Examples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "input_term",
+          "canonical_headword",
+          "norm_root",
+          "phonetic_spelling",
+          "historical_context",
+          "definition_km"
+        ],
+        "title": "KhmerLinguisticEntry",
+        "type": "object"
+      },
+      "MultilingualLookupRequest": {
+        "properties": {
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "km",
+            "title": "Target"
+          },
+          "term": {
+            "minLength": 1,
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term"
+        ],
+        "title": "MultilingualLookupRequest",
+        "type": "object"
+      },
+      "RootCreate": {
+        "properties": {
+          "gloss_definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Definition or gloss",
+            "title": "Gloss Definition"
+          },
+          "language_code": {
+            "description": "Language code, e.g., sa, pi, okhm",
+            "title": "Language Code",
+            "type": "string"
+          },
+          "lemma_original": {
+            "description": "Original script lemma, e.g., धर्म",
+            "title": "Lemma Original",
+            "type": "string"
+          },
+          "transliteration": {
+            "description": "Transliteration, e.g., dharma",
+            "title": "Transliteration",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lemma_original",
+          "transliteration",
+          "language_code"
+        ],
+        "title": "RootCreate",
+        "type": "object"
+      },
+      "TranslationResponse": {
+        "properties": {
+          "audio_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Target"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "ipa_transcription": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipa Transcription"
+          },
+          "register": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Register"
+          },
+          "target_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "km",
+            "title": "Target Language"
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Term"
+          },
+          "translation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Translation"
+          }
+        },
+        "title": "TranslationResponse",
+        "type": "object"
+      },
+      "TriggerRequest": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "TriggerRequest",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Khmer Computational Linguistics, 5-Language Multilingual Search, Regional Cognates, Etymology Graph, Sociolinguistic Register, & Live Telemetry API",
+    "title": "km_lexicon Engine",
+    "version": "4.4.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "description": "Root health check index supporting static file serve or fallback message.",
+        "operationId": "root_endpoint__get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Root Endpoint"
+      }
+    },
+    "/api/v1/admin/curate-telemetry": {
+      "post": {
+        "description": "Triggers LLM Batch Curator for high-frequency unresolved search queries, validates schema,\noptionally upserts documents to Typesense and SQLite, and clears processed terms from telemetry queue.",
+        "operationId": "curate_telemetry_batch_api_v1_admin_curate_telemetry_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "min_hits",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "minimum": 1,
+              "title": "Min Hits",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "auto_index",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Auto Index",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Curate Telemetry Batch",
+        "tags": [
+          "Admin",
+          "Admin Pipeline"
+        ]
+      }
+    },
+    "/api/v1/admin/telemetry/top": {
+      "get": {
+        "description": "Retrieves top N unresolved search queries sorted by hit frequency from Redis/Telemetry store.",
+        "operationId": "get_top_unresolved_telemetry_api_v1_admin_telemetry_top_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Top Unresolved Telemetry Api V1 Admin Telemetry Top Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Top Unresolved Telemetry",
+        "tags": [
+          "Admin",
+          "Admin Pipeline"
+        ]
+      }
+    },
+    "/api/v1/etymology/edges": {
+      "post": {
+        "description": "Create a directed etymological relationship edge between a root/parent and a target lexicon entry.",
+        "operationId": "create_edge_api_v1_etymology_edges_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Etymology Graph Edge",
+        "tags": [
+          "Etymology Graph",
+          "Etymology Graph"
+        ]
+      }
+    },
+    "/api/v1/etymology/lineage/{target_id}": {
+      "get": {
+        "description": "Traces an etymological lineage using recursive Common Table Expressions (CTEs),\nmapping a Khmer word back through its compounding and root sources (Sanskrit/Pali).",
+        "operationId": "get_etymology_lineage_api_v1_etymology_lineage__target_id__get",
+        "parameters": [
+          {
+            "description": "Khmer lexicon entry ID to trace backward",
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "description": "Khmer lexicon entry ID to trace backward",
+              "title": "Target Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EtymologyNode"
+                  },
+                  "title": "Response Get Etymology Lineage Api V1 Etymology Lineage  Target Id  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trace Etymological Lineage",
+        "tags": [
+          "Etymology Graph",
+          "Etymology Graph"
+        ]
+      }
+    },
+    "/api/v1/etymology/roots": {
+      "post": {
+        "description": "Register a new etymological root (Sanskrit, Pali, etc.).",
+        "operationId": "create_root_api_v1_etymology_roots_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RootCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Etymological Root",
+        "tags": [
+          "Etymology Graph",
+          "Etymology Graph"
+        ]
+      }
+    },
+    "/api/v1/events/trigger": {
+      "post": {
+        "description": "Webhook endpoint to wake up or trigger background daemon processing.",
+        "operationId": "trigger_webhook_api_v1_events_trigger_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TriggerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trigger Webhook",
+        "tags": [
+          "Events & Webhooks",
+          "Events & Webhooks"
+        ]
+      }
+    },
+    "/api/v1/multilingual": {
+      "post": {
+        "operationId": "get_all_translations_api_v1_multilingual_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MultilingualLookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get All Translations"
+      }
+    },
+    "/api/v1/translate": {
+      "get": {
+        "operationId": "translate_term_api_v1_translate_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "term",
+            "required": true,
+            "schema": {
+              "title": "Term",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "default": "km",
+              "title": "Target",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "register",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Register"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranslationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Translate Term"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
+      }
+    },
+    "/healthz": {
+      "get": {
+        "description": "Liveness and readiness probe for SQLite staging and Typesense.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "description": "Export queue depths and performance counters in Prometheus format.",
+        "operationId": "prometheus_metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Prometheus Metrics"
+      }
+    }
+  }
+}
