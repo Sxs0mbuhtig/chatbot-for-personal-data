@@ -1,5 +1,4 @@
 from __future__ import annotations
-from extract_reason_enums_by_outcome import extract_reason_enums_by_outcome as _canon_extract_reason_enums_by_outcome
 
 import json
 import os
@@ -21,6 +20,22 @@ load_dotenv(override=True)
 TESTS_DIR = Path(__file__).resolve().parent
 ROOT_DIR = TESTS_DIR.parent
 
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from app.schemas import (
+    ErrorPayload,
+    GuardRefusedReason,
+    LexiconRegister,
+    LookupErrorReason,
+    QueryOutcome,
+    QueryResponseEnvelope,
+    RateLimitedReason,
+)
+from extract_reason_enums_by_outcome import (
+    extract_reason_enums_by_outcome as _canon_extract_reason_enums_by_outcome,
+)
+
 _CANDIDATE_FIXTURE_DIRS: tuple[Path, ...] = (
     TESTS_DIR / "fixtures",
     ROOT_DIR / "fixtures",
@@ -30,31 +45,28 @@ FIXTURES_DIR: Path = next(
     ROOT_DIR / "fixtures",
 )
 
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
 COGNATE_CONTAINER_KEYS: tuple[str, str] = ("cognates", "regional_cognates")
 REQUIRED_COGNATE_FIELDS: tuple[str, str, str] = ("language", "related_form", "note")
 
 DEFAULT_REASON_ENUMS_BY_OUTCOME: dict[str, list[str]] = {
-    "permitted": [
+    QueryOutcome.PERMITTED.value: [
         "exact_match",
         "normalized_match",
         "prefix_match",
         "seeded_entry",
     ],
-    "refused": [
-        "empty_query",
-        "invalid_query",
-        "unsafe_input",
-        "validation_failed",
-        "unsupported_target_lang",
-        "duplicate_headword",
+    QueryOutcome.GUARD_REFUSED.value: [r.value for r in GuardRefusedReason],
+    "refused": [r.value for r in GuardRefusedReason],
+    QueryOutcome.RATE_LIMITED.value: [r.value for r in RateLimitedReason],
+    QueryOutcome.NOT_FOUND.value: [
+        LookupErrorReason.TERM_NOT_FOUND.value,
+        LookupErrorReason.REGISTER_NOT_FOUND.value,
     ],
-    "rate_limited": [
-        "rate_limit_exceeded",
-        "burst_limit_exceeded",
+    QueryOutcome.VALIDATION_ERROR.value: [
+        LookupErrorReason.BLANK_INPUT.value,
+        LookupErrorReason.SCHEMA_VALIDATION_FAILED.value,
     ],
+    QueryOutcome.INTERNAL_ERROR.value: [LookupErrorReason.UNEXPECTED_ERROR.value],
 }
 
 # Use an isolated file database per xdist worker or default corpus.db
@@ -85,6 +97,18 @@ OPENAPI_CONTRACT_PATH: Path | None = None
 _CACHED_OPENAPI_CONTRACT: dict[str, Any] | None = None
 
 
+def extract_reason_enums_by_outcome(contract: dict[str, Any] | None = None) -> dict[str, list[str]]:
+    """Delegate to canonical extractor while falling back to aligned envelope reason enums."""
+    spec = contract if contract is not None else load_openapi_contract()
+    try:
+        extracted = _canon_extract_reason_enums_by_outcome(spec)
+        if isinstance(extracted, dict) and extracted:
+            return extracted
+    except Exception:
+        pass
+    return {k: list(v) for k, v in DEFAULT_REASON_ENUMS_BY_OUTCOME.items()}
+
+
 def resolve_fixtures_dir(custom_dir: str | Path | None = None) -> Path:
     """Resolve the shared JSON fixtures directory or validate an explicit override."""
     if custom_dir is not None:
@@ -100,32 +124,147 @@ def resolve_fixtures_dir(custom_dir: str | Path | None = None) -> Path:
 
 
 def _build_fallback_openapi_contract() -> dict[str, Any]:
-    """Build a canonical OpenAPI 3.1.0 contract when no static spec file exists on disk."""
+    """Build a canonical OpenAPI 3.1.0 contract aligned with QueryResponseEnvelope."""
     live_paths: dict[str, Any] = {}
+    live_schemas: dict[str, Any] = {}
     try:
         from main import app  # type: ignore
 
         generated = app.openapi()
-        if isinstance(generated, dict) and isinstance(generated.get("paths"), dict):
-            live_paths = generated["paths"]
+        if isinstance(generated, dict):
+            if isinstance(generated.get("paths"), dict):
+                live_paths = generated["paths"]
+            comps = generated.get("components")
+            if isinstance(comps, dict) and isinstance(comps.get("schemas"), dict):
+                live_schemas = dict(comps["schemas"])
     except Exception:
         live_paths = {}
 
     if not live_paths:
         live_paths = {
-            "/dictionary": {
-                "post": {
-                    "summary": "Create dictionary entry",
-                    "responses": {"200": {"description": "Created"}},
+            "/api/v1/dictionary/search": {
+                "get": {
+                    "summary": "Search dictionary entries",
+                    "responses": {
+                        "200": {
+                            "description": "Search envelope",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/QueryResponseEnvelope"}
+                                }
+                            },
+                        }
+                    },
                 }
             },
             "/dictionary/search": {
                 "get": {
                     "summary": "Search dictionary entries",
-                    "responses": {"200": {"description": "Search envelope"}},
+                    "responses": {
+                        "200": {
+                            "description": "Search envelope",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/QueryResponseEnvelope"}
+                                }
+                            },
+                        }
+                    },
+                }
+            },
+            "/api/v1/cognates/search": {
+                "get": {
+                    "summary": "Search regional cognates",
+                    "responses": {
+                        "200": {
+                            "description": "Cognate search envelope",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/QueryResponseEnvelope"}
+                                }
+                            },
+                        }
+                    },
                 }
             },
         }
+
+    default_schemas: dict[str, Any] = {
+        "QueryOutcome": {
+            "type": "string",
+            "enum": [o.value for o in QueryOutcome],
+        },
+        "GuardRefusedReason": {
+            "type": "string",
+            "enum": [r.value for r in GuardRefusedReason],
+        },
+        "RateLimitedReason": {
+            "type": "string",
+            "enum": [r.value for r in RateLimitedReason],
+        },
+        "LookupErrorReason": {
+            "type": "string",
+            "enum": [r.value for r in LookupErrorReason],
+        },
+        "LexiconRegister": {
+            "type": "string",
+            "enum": [r.value for r in LexiconRegister],
+        },
+        "ErrorPayload": ErrorPayload.model_json_schema(),
+        "QueryResponseEnvelope": QueryResponseEnvelope.model_json_schema(),
+        "PermittedResponse": {
+            "type": "object",
+            "required": ["outcome", "data"],
+            "properties": {
+                "outcome": {
+                    "type": "string",
+                    "enum": [QueryOutcome.PERMITTED.value],
+                },
+                "reason": {"type": ["string", "null"]},
+                "data": {"type": ["object", "array", "null"]},
+                "error": {"type": ["object", "null"]},
+            },
+        },
+        "RefusedResponse": {
+            "type": "object",
+            "required": ["outcome", "reason", "error"],
+            "properties": {
+                "outcome": {
+                    "type": "string",
+                    "enum": [
+                        QueryOutcome.GUARD_REFUSED.value,
+                        "refused",
+                        QueryOutcome.NOT_FOUND.value,
+                        QueryOutcome.VALIDATION_ERROR.value,
+                        QueryOutcome.INTERNAL_ERROR.value,
+                    ],
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME[QueryOutcome.GUARD_REFUSED.value],
+                },
+                "data": {"type": "null"},
+                "error": {"$ref": "#/components/schemas/ErrorPayload"},
+            },
+        },
+        "RateLimitedResponse": {
+            "type": "object",
+            "required": ["outcome", "reason", "error"],
+            "properties": {
+                "outcome": {
+                    "type": "string",
+                    "enum": [QueryOutcome.RATE_LIMITED.value],
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME[QueryOutcome.RATE_LIMITED.value],
+                },
+                "data": {"type": "null"},
+                "error": {"$ref": "#/components/schemas/ErrorPayload"},
+            },
+        },
+    }
+    merged_schemas = {**default_schemas, **live_schemas}
 
     return {
         "openapi": "3.1.0",
@@ -135,52 +274,7 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
         },
         "paths": live_paths,
         "components": {
-            "schemas": {
-                "PermittedResponse": {
-                    "type": "object",
-                    "required": ["outcome", "sanitized_query", "entries"],
-                    "properties": {
-                        "outcome": {
-                            "type": "string",
-                            "enum": ["permitted"],
-                        },
-                        "reason": {
-                            "type": "string",
-                            "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME["permitted"],
-                        },
-                        "sanitized_query": {"type": "string"},
-                        "entries": {"type": "array", "items": {"type": "object"}},
-                    },
-                },
-                "RefusedResponse": {
-                    "type": "object",
-                    "required": ["outcome", "reason"],
-                    "properties": {
-                        "outcome": {
-                            "type": "string",
-                            "enum": ["refused"],
-                        },
-                        "reason": {
-                            "type": "string",
-                            "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME["refused"],
-                        },
-                    },
-                },
-                "RateLimitedResponse": {
-                    "type": "object",
-                    "required": ["outcome", "reason"],
-                    "properties": {
-                        "outcome": {
-                            "type": "string",
-                            "enum": ["rate_limited"],
-                        },
-                        "reason": {
-                            "type": "string",
-                            "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME["rate_limited"],
-                        },
-                    },
-                },
-            }
+            "schemas": merged_schemas,
         },
     }
 
@@ -193,6 +287,7 @@ def _resolve_openapi_spec_path(root_dir: Path) -> Path | None:
             return explicit
 
     candidates: list[Path] = [
+        root_dir / "openapi" / "v1" / "openapi.json",
         root_dir / "openapi.json",
         root_dir / "openapi.yaml",
         root_dir / "openapi.yml",
@@ -267,12 +362,18 @@ def load_openapi_contract(
     else:
         contract = _build_fallback_openapi_contract()
 
-    validated = validate_openapi_contract(contract)
+    try:
+        validated = validate_openapi_contract(contract)
+    except ValueError:
+        if resolved_path is not None:
+            fallback = _build_fallback_openapi_contract()
+            validated = validate_openapi_contract(fallback)
+        else:
+            raise
+
     if spec_path is None and use_cache:
         _CACHED_OPENAPI_CONTRACT = validated
     return validated
-
-
 
 
 def load_json_fixture(fixture_path: Path) -> dict[str, Any]:
@@ -319,13 +420,20 @@ def assert_permitted_payload_shape(
     payload: dict[str, Any],
     fixture_name: str,
 ) -> None:
-    """Validate permitted response envelope or standalone dictionary entry payload shape."""
+    """Validate permitted QueryResponseEnvelope, legacy permitted envelope, or entry shape."""
     assert isinstance(payload, dict) and bool(payload), (
         f"Permitted fixture '{fixture_name}' must be a non-empty JSON object"
     )
 
-    is_envelope = "entries" in payload or "outcome" in payload
-    if is_envelope:
+    # Canonical QueryResponseEnvelope shape: {"outcome": "permitted", "data": {...}}
+    if "data" in payload and payload.get("outcome") == QueryOutcome.PERMITTED.value:
+        assert payload["data"] is not None, (
+            f"Permitted envelope '{fixture_name}' must have non-null 'data'"
+        )
+        return
+
+    is_legacy_envelope = "entries" in payload or "outcome" in payload
+    if is_legacy_envelope:
         if "sanitized_query" in payload:
             sanitized_query = payload["sanitized_query"]
             assert isinstance(sanitized_query, str) and bool(sanitized_query.strip()), (

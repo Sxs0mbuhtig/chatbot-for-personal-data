@@ -1,11 +1,23 @@
+from __future__ import annotations
+
 import os
-from fastapi import APIRouter, HTTPException, Path, status
 from typing import List, Optional
-from pydantic import BaseModel, Field
+
+from fastapi import APIRouter, Path, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.error_envelope import (
+    GuardRefusedError,
+    GuardRefusedReason,
+    LexiconNotFoundError,
+    LookupErrorReason,
+    QueryOutcome,
+    QueryResponseEnvelope,
+)
 from services.etymology_service import (
-    trace_etymology_lineage,
     insert_etymological_root,
     insert_etymology_edge,
+    trace_etymology_lineage,
 )
 
 router = APIRouter(prefix="/etymology", tags=["Etymology Graph"])
@@ -15,6 +27,8 @@ DB_PATH = os.getenv("DB_PATH", "chuon_nath_fts.db")
 
 
 class EtymologyNode(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     depth: int
     relation: str = Field(
         ...,
@@ -42,6 +56,8 @@ class EtymologyNode(BaseModel):
 
 
 class RootCreate(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     lemma_original: str = Field(..., description="Original script lemma, e.g., धर्म")
     transliteration: str = Field(..., description="Transliteration, e.g., dharma")
     language_code: str = Field(..., description="Language code, e.g., sa, pi, okhm")
@@ -49,6 +65,8 @@ class RootCreate(BaseModel):
 
 
 class EdgeCreate(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     source_root_id: Optional[int] = None
     source_lexicon_id: Optional[int] = None
     target_lexicon_id: int
@@ -59,14 +77,51 @@ class EdgeCreate(BaseModel):
     confidence_score: float = Field(1.0, ge=0.0, le=1.0)
 
 
+class EtymologyMutationResult(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    id: int
+    message: str
+
+
+class EtymologyLineageEnvelope(QueryResponseEnvelope[List[EtymologyNode]]):
+    """Concrete OpenAPI 3.1 envelope binding List[EtymologyNode] as `data`."""
+
+    outcome: QueryOutcome = Field(
+        default=QueryOutcome.PERMITTED,
+        description="Deterministic outcome for etymology lineage queries",
+    )
+    data: Optional[List[EtymologyNode]] = Field(
+        default=None,
+        description="Ordered etymology nodes when outcome is 'permitted'",
+    )
+
+
+class EtymologyMutationEnvelope(QueryResponseEnvelope[EtymologyMutationResult]):
+    """Concrete OpenAPI 3.1 envelope binding EtymologyMutationResult as `data`."""
+
+    outcome: QueryOutcome = Field(
+        default=QueryOutcome.PERMITTED,
+        description="Deterministic outcome for etymology root/edge mutations",
+    )
+    data: Optional[EtymologyMutationResult] = Field(
+        default=None,
+        description="Created root or edge summary when outcome is 'permitted'",
+    )
+
+
 @router.get(
     "/lineage/{target_id}",
-    response_model=List[EtymologyNode],
+    response_model=EtymologyLineageEnvelope,
     summary="Trace Etymological Lineage",
+    responses={
+        404: {"model": QueryResponseEnvelope, "description": "No etymology lineage found"},
+        500: {"model": QueryResponseEnvelope, "description": "Etymology traversal error"},
+    },
 )
 async def get_etymology_lineage(
     target_id: int = Path(..., description="Khmer lexicon entry ID to trace backward")
-):
+) -> EtymologyLineageEnvelope:
     """
     Traces an etymological lineage using recursive Common Table Expressions (CTEs),
     mapping a Khmer word back through its compounding and root sources (Sanskrit/Pali).
@@ -74,24 +129,38 @@ async def get_etymology_lineage(
     try:
         results = await trace_etymology_lineage(DB_PATH, target_id)
         if not results:
-            raise HTTPException(
+            raise LexiconNotFoundError(
+                message=f"No etymology lineage found for target lexicon ID {target_id}",
+                reason=LookupErrorReason.TERM_NOT_FOUND,
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"No etymology lineage found for target lexicon ID {target_id}",
+                detail={"target_id": target_id},
             )
-        return results
-    except HTTPException as he:
-        raise he
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Etymology traversal failed: {str(e)}",
+        nodes = [
+            node if isinstance(node, EtymologyNode) else EtymologyNode(**node)
+            for node in results
+        ]
+        return EtymologyLineageEnvelope(
+            outcome=QueryOutcome.PERMITTED,
+            reason=None,
+            data=nodes,
+            error=None,
         )
+    except (LexiconNotFoundError, GuardRefusedError):
+        raise
+    except Exception as e:
+        raise RuntimeError(f"Etymology traversal failed: {str(e)}") from e
 
 
 @router.post(
-    "/roots", status_code=status.HTTP_201_CREATED, summary="Register Etymological Root"
+    "/roots",
+    status_code=status.HTTP_201_CREATED,
+    response_model=EtymologyMutationEnvelope,
+    summary="Register Etymological Root",
+    responses={
+        500: {"model": QueryResponseEnvelope, "description": "Root insertion failure"},
+    },
 )
-async def create_root(root: RootCreate):
+async def create_root(root: RootCreate) -> EtymologyMutationEnvelope:
     """Register a new etymological root (Sanskrit, Pali, etc.)."""
     try:
         root_id = await insert_etymological_root(
@@ -101,18 +170,30 @@ async def create_root(root: RootCreate):
             root.language_code,
             root.gloss_definition,
         )
-        return {"id": root_id, "message": "Etymological root registered successfully."}
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to insert etymological root: {str(e)}",
+        return EtymologyMutationEnvelope(
+            outcome=QueryOutcome.PERMITTED,
+            reason=None,
+            data=EtymologyMutationResult(
+                id=int(root_id),
+                message="Etymological root registered successfully.",
+            ),
+            error=None,
         )
+    except Exception as e:
+        raise RuntimeError(f"Failed to insert etymological root: {str(e)}") from e
 
 
 @router.post(
-    "/edges", status_code=status.HTTP_201_CREATED, summary="Create Etymology Graph Edge"
+    "/edges",
+    status_code=status.HTTP_201_CREATED,
+    response_model=EtymologyMutationEnvelope,
+    summary="Create Etymology Graph Edge",
+    responses={
+        400: {"model": QueryResponseEnvelope, "description": "Invalid edge parameters"},
+        500: {"model": QueryResponseEnvelope, "description": "Edge insertion failure"},
+    },
 )
-async def create_edge(edge: EdgeCreate):
+async def create_edge(edge: EdgeCreate) -> EtymologyMutationEnvelope:
     """Create a directed etymological relationship edge between a root/parent and a target lexicon entry."""
     try:
         edge_id = await insert_etymology_edge(
@@ -124,11 +205,21 @@ async def create_edge(edge: EdgeCreate):
             edge.morphological_note,
             edge.confidence_score,
         )
-        return {"id": edge_id, "message": "Etymology graph edge created successfully."}
-    except ValueError as ve:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create etymology edge: {str(e)}",
+        return EtymologyMutationEnvelope(
+            outcome=QueryOutcome.PERMITTED,
+            reason=None,
+            data=EtymologyMutationResult(
+                id=int(edge_id),
+                message="Etymology graph edge created successfully.",
+            ),
+            error=None,
         )
+    except ValueError as ve:
+        raise GuardRefusedError(
+            message=str(ve),
+            reason=GuardRefusedReason.FORBIDDEN_OPERATION,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"target_lexicon_id": edge.target_lexicon_id},
+        ) from ve
+    except Exception as e:
+        raise RuntimeError(f"Failed to create etymology edge: {str(e)}") from e

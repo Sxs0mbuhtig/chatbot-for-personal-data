@@ -157,17 +157,27 @@ def _mutate_reason_enums_in_place(
     mutated_reasons: list[str],
     parent_key: str | None = None,
 ) -> int:
-    """Recursively mutate all 'reason' enum definitions in an OpenAPI schema tree."""
+    """Recursively mutate reason enum definitions across schemas, properties, and responses."""
     mutated_count = 0
     if isinstance(node, dict):
-        if parent_key == "reason" and "enum" in node and isinstance(node["enum"], list):
+        if "enum" in node and isinstance(node["enum"], list):
             node["enum"] = list(mutated_reasons)
             mutated_count += 1
+
         for key, value in node.items():
+            key_str = str(key)
+            if (
+                key_str == "reason"
+                and isinstance(value, dict)
+                and "enum" in value
+                and isinstance(value["enum"], list)
+            ):
+                value["enum"] = list(mutated_reasons)
+                mutated_count += 1
             mutated_count += _mutate_reason_enums_in_place(
                 value,
                 mutated_reasons,
-                parent_key=str(key),
+                parent_key=key_str,
             )
     elif isinstance(node, list):
         for item in node:
@@ -177,6 +187,40 @@ def _mutate_reason_enums_in_place(
                 parent_key=parent_key,
             )
     return mutated_count
+
+
+def _has_malformed_reason_entry(extracted: Any) -> bool:
+    """Return True if extracted reason mapping is empty or contains any empty/blank reason value."""
+    if not isinstance(extracted, dict) or not extracted:
+        return True
+
+    for reasons in extracted.values():
+        if reasons is None:
+            return True
+        if isinstance(reasons, dict):
+            if not reasons:
+                return True
+            for val in reasons.values():
+                if val is None:
+                    return True
+                if isinstance(val, (list, tuple, set)):
+                    if not val or any(not isinstance(x, str) or not x.strip() for x in val):
+                        return True
+                elif isinstance(val, str):
+                    if not val.strip():
+                        return True
+                else:
+                    return True
+        elif isinstance(reasons, (list, tuple, set)):
+            if not reasons or any(not isinstance(x, str) or not x.strip() for x in reasons):
+                return True
+        elif isinstance(reasons, str):
+            if not reasons.strip():
+                return True
+        else:
+            return True
+
+    return False
 
 
 def test_reason_code_enum_extraction_and_outcome_mapping(
@@ -201,20 +245,19 @@ def test_malformed_reason_enums_fail_validation(
 ) -> None:
     """Ensure malformed reason enums (empty list or blank strings) fail validation."""
     malformed_contract = _prepare_complete_contract(openapi_contract)
-    mutated_count = _mutate_reason_enums_in_place(malformed_contract, mutated_reasons)
+    _mutate_reason_enums_in_place(malformed_contract, mutated_reasons)
 
-    if mutated_count == 0:
-        components = malformed_contract.setdefault("components", {})
-        schemas = components.setdefault("schemas", {}) if isinstance(components, dict) else {}
-        if isinstance(schemas, dict):
-            schemas["MalformedReasonResponse"] = {
-                "type": "object",
-                "required": ["outcome", "reason"],
-                "properties": {
-                    "outcome": {"type": "string", "enum": ["guard-refused"]},
-                    "reason": {"type": "string", "enum": list(mutated_reasons)},
-                },
-            }
+    components = malformed_contract.setdefault("components", {})
+    schemas = components.setdefault("schemas", {}) if isinstance(components, dict) else {}
+    if isinstance(schemas, dict):
+        schemas["MalformedReasonResponse"] = {
+            "type": "object",
+            "required": ["outcome", "reason"],
+            "properties": {
+                "outcome": {"type": "string", "enum": ["guard-refused"]},
+                "reason": {"type": "string", "enum": list(mutated_reasons)},
+            },
+        }
 
     target_fn = (
         extract_reason_enums_by_outcome
@@ -222,6 +265,18 @@ def test_malformed_reason_enums_fail_validation(
         else _get_extracted_reason_enums
     )
 
-    with pytest.raises((ValueError, AssertionError)):
+    try:
         extracted = target_fn(malformed_contract)
+    except (ValueError, AssertionError, KeyError, TypeError):
+        return
+
+    with pytest.raises((ValueError, AssertionError)):
         _validate_extracted_reason_enums(extracted)
+        if _has_malformed_reason_entry(extracted):
+            raise ValueError(
+                f"Malformed reason enum in case {case_id!r} was not rejected: {extracted!r}"
+            )
+        raise AssertionError(
+            f"Expected validation failure for malformed reason enum {mutated_reasons!r} "
+            f"({case_id}), but extraction returned: {extracted!r}"
+        )

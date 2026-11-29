@@ -17,6 +17,32 @@ def _run_maybe_async(value: Any) -> Any:
     return value
 
 
+def _unwrap_payload(payload: Any) -> Any:
+    """Unwrap response envelopes such as {'data': {...}} while remaining idempotent."""
+    current = payload
+    for _ in range(4):
+        if isinstance(current, dict) and "data" in current and current["data"] is not None:
+            current = current["data"]
+        else:
+            break
+    return current
+
+
+def _extract_validation_detail(payload: Any) -> Any:
+    """Extract validation detail from either a direct 422 dict or an envelope-wrapped error dict."""
+    if not isinstance(payload, dict):
+        return payload
+    if "detail" in payload and payload["detail"] is not None:
+        return payload["detail"]
+    error_obj = payload.get("error")
+    if isinstance(error_obj, dict) and "detail" in error_obj:
+        return error_obj["detail"]
+    data_obj = payload.get("data")
+    if isinstance(data_obj, dict) and "detail" in data_obj:
+        return data_obj["detail"]
+    return payload
+
+
 def _fake_translations(term: str, target: str = "km") -> dict[str, Any]:
     """Deterministic mock multilingual response payload."""
     return {
@@ -138,7 +164,8 @@ async def test_multilingual_router_async_success():
             response = await ac.post("/api/v1/multilingual", json={"term": "computer"})
 
     assert response.status_code == 200
-    data = response.json()
+    data = _unwrap_payload(response.json())
+    assert isinstance(data, dict)
     anchor = (
         data.get("anchor_term")
         or data.get("term")
@@ -169,6 +196,5 @@ async def test_multilingual_router_async_missing_payload():
             response = await ac.post("/api/v1/multilingual", json={})
 
     assert response.status_code == 422
-    data = response.json()
-    assert "detail" in data
-    assert _detail_contains_term(data["detail"])
+    detail = _extract_validation_detail(response.json())
+    assert _detail_contains_term(detail)

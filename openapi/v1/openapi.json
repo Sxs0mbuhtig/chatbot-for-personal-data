@@ -1,6 +1,237 @@
 {
   "components": {
     "schemas": {
+      "CognateHit": {
+        "properties": {
+          "cognate_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cognate Type"
+          },
+          "confidence_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Score"
+          },
+          "english_anchor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "English Anchor"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kh_lemma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kh Lemma"
+          },
+          "lo_lemma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo Lemma"
+          },
+          "th_lemma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Th Lemma"
+          },
+          "vi_lemma": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vi Lemma"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CognateHit",
+        "type": "object"
+      },
+      "CognateSearchEnvelope": {
+        "description": "Concrete OpenAPI 3.1 envelope binding CognateSearchResponse as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CognateSearchResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured regional cognate payload when outcome is 'permitted'"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for regional cognate search requests"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "CognateSearchEnvelope",
+        "type": "object"
+      },
+      "CognateSearchResponse": {
+        "properties": {
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/CognateHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "found",
+          "page",
+          "hits"
+        ],
+        "title": "CognateSearchResponse",
+        "type": "object"
+      },
+      "CompoundTermSchema": {
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "pos": {
+            "title": "Pos",
+            "type": "string"
+          },
+          "word": {
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "pos",
+          "definition"
+        ],
+        "title": "CompoundTermSchema",
+        "type": "object"
+      },
+      "CurationEnvelope": {
+        "description": "Concrete OpenAPI 3.1 envelope binding CurationResponse as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Curation batch execution summary when outcome is 'permitted'"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for batch curation runs"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "CurationEnvelope",
+        "type": "object"
+      },
       "CurationResponse": {
         "properties": {
           "auto_index": {
@@ -47,6 +278,52 @@
           "curated_entries"
         ],
         "title": "CurationResponse",
+        "type": "object"
+      },
+      "DictionarySearchEnvelope": {
+        "description": "Concrete OpenAPI 3.1 response envelope binding SearchResponse as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured dictionary search payload when outcome is 'permitted'"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for dictionary search requests"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "DictionarySearchEnvelope",
         "type": "object"
       },
       "EdgeCreate": {
@@ -106,6 +383,178 @@
           "relation_type"
         ],
         "title": "EdgeCreate",
+        "type": "object"
+      },
+      "EducationalCard": {
+        "properties": {
+          "historical_context_km": {
+            "title": "Historical Context Km",
+            "type": "string"
+          },
+          "is_chuon_nath_official": {
+            "title": "Is Chuon Nath Official",
+            "type": "boolean"
+          },
+          "register_label_km": {
+            "title": "Register Label Km",
+            "type": "string"
+          },
+          "title_km": {
+            "title": "Title Km",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title_km",
+          "register_label_km",
+          "historical_context_km",
+          "is_chuon_nath_official"
+        ],
+        "title": "EducationalCard",
+        "type": "object"
+      },
+      "ErrorPayload": {
+        "properties": {
+          "code": {
+            "description": "Deterministic reason code string",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional structured context",
+            "title": "Detail"
+          },
+          "message": {
+            "description": "Human-readable error summary",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorPayload",
+        "type": "object"
+      },
+      "EtymologyLineageEnvelope": {
+        "description": "Concrete OpenAPI 3.1 envelope binding List[EtymologyNode] as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EtymologyNode"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ordered etymology nodes when outcome is 'permitted'",
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for etymology lineage queries"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "EtymologyLineageEnvelope",
+        "type": "object"
+      },
+      "EtymologyMutationEnvelope": {
+        "description": "Concrete OpenAPI 3.1 envelope binding EtymologyMutationResult as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtymologyMutationResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Created root or edge summary when outcome is 'permitted'"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for etymology root/edge mutations"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "EtymologyMutationEnvelope",
+        "type": "object"
+      },
+      "EtymologyMutationResult": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message"
+        ],
+        "title": "EtymologyMutationResult",
         "type": "object"
       },
       "EtymologyNode": {
@@ -342,6 +791,49 @@
         "title": "KhmerLinguisticEntry",
         "type": "object"
       },
+      "LexiconRegister": {
+        "description": "Sociolinguistic register classification tiers for Khmer and regional lexicography.",
+        "enum": [
+          "royal",
+          "monk",
+          "formal",
+          "colloquial",
+          "obsolete"
+        ],
+        "title": "LexiconRegister",
+        "type": "string"
+      },
+      "MilitaryContextSchema": {
+        "properties": {
+          "breakdown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Breakdown",
+            "type": "array"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "explanation",
+          "breakdown",
+          "source"
+        ],
+        "title": "MilitaryContextSchema",
+        "type": "object"
+      },
       "MultilingualLookupRequest": {
         "properties": {
           "target": {
@@ -366,6 +858,64 @@
           "term"
         ],
         "title": "MultilingualLookupRequest",
+        "type": "object"
+      },
+      "QueryOutcome": {
+        "enum": [
+          "permitted",
+          "guard-refused",
+          "rate-limited",
+          "not-found",
+          "validation-error",
+          "internal-error"
+        ],
+        "title": "QueryOutcome",
+        "type": "string"
+      },
+      "QueryResponseEnvelope": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Response payload when outcome is permitted",
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "description": "Deterministic request outcome"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "QueryResponseEnvelope",
         "type": "object"
       },
       "RootCreate": {
@@ -406,6 +956,259 @@
         "title": "RootCreate",
         "type": "object"
       },
+      "SearchResponse": {
+        "properties": {
+          "categorized_compounds": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SearchResultItem"
+              },
+              "type": "array"
+            },
+            "title": "Categorized Compounds",
+            "type": "object"
+          },
+          "composite_analysis": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite Analysis"
+          },
+          "compound_entries": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResultItem"
+            },
+            "title": "Compound Entries",
+            "type": "array"
+          },
+          "compound_terms": {
+            "items": {
+              "$ref": "#/components/schemas/CompoundTermSchema"
+            },
+            "title": "Compound Terms",
+            "type": "array"
+          },
+          "educational_card": {
+            "$ref": "#/components/schemas/EducationalCard"
+          },
+          "grapheme_count": {
+            "title": "Grapheme Count",
+            "type": "integer"
+          },
+          "is_official_chuon_nath": {
+            "title": "Is Official Chuon Nath",
+            "type": "boolean"
+          },
+          "linguistic_analysis": {
+            "additionalProperties": true,
+            "title": "Linguistic Analysis",
+            "type": "object"
+          },
+          "linguistic_context": {
+            "additionalProperties": true,
+            "title": "Linguistic Context",
+            "type": "object"
+          },
+          "military_reference": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilitaryContextSchema"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "predictive_suggestions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Predictive Suggestions",
+            "type": "array"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "resolved_variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Variant"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResultItem"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query",
+          "grapheme_count",
+          "status",
+          "is_official_chuon_nath",
+          "total",
+          "educational_card"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
+      "SearchResultItem": {
+        "properties": {
+          "definition_km": {
+            "title": "Definition Km",
+            "type": "string"
+          },
+          "definitions_list": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Definitions List",
+            "type": "array"
+          },
+          "entry_km": {
+            "title": "Entry Km",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ipa_km": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ipa Km"
+          },
+          "pos": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "ន.",
+            "title": "Pos"
+          },
+          "pos_full": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "នាម",
+            "title": "Pos Full"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "វចនានុក្រមជួន ណាត (ចេញផ្សាយគ្រឹះសករាជ ១៩៦៧)",
+            "title": "Source"
+          }
+        },
+        "required": [
+          "id",
+          "entry_km",
+          "definition_km"
+        ],
+        "title": "SearchResultItem",
+        "type": "object"
+      },
+      "TelemetryTopEnvelope": {
+        "description": "Concrete OpenAPI 3.1 envelope binding unresolved telemetry items as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Top unresolved telemetry queries when outcome is 'permitted'",
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for admin telemetry lookup"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "TelemetryTopEnvelope",
+        "type": "object"
+      },
       "TranslationResponse": {
         "properties": {
           "audio_target": {
@@ -443,6 +1246,9 @@
           },
           "register": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/LexiconRegister"
+              },
               {
                 "type": "string"
               },
@@ -493,6 +1299,8 @@
       "TriggerRequest": {
         "properties": {
           "reason": {
+            "description": "Reason for waking or triggering the daemon",
+            "minLength": 1,
             "title": "Reason",
             "type": "string"
           }
@@ -542,6 +1350,75 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WebhookTriggerEnvelope": {
+        "description": "Concrete OpenAPI 3.1 envelope binding WebhookTriggerResult as `data`.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebhookTriggerResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Trigger execution summary when outcome is 'permitted'"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorPayload"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured error details when outcome is non-permitted"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QueryOutcome",
+            "default": "permitted",
+            "description": "Deterministic outcome for webhook daemon trigger requests"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when outcome is non-permitted or diagnostic",
+            "title": "Reason"
+          }
+        },
+        "title": "WebhookTriggerEnvelope",
+        "type": "object"
+      },
+      "WebhookTriggerResult": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "message"
+        ],
+        "title": "WebhookTriggerResult",
+        "type": "object"
       }
     }
   },
@@ -567,6 +1444,118 @@
           }
         },
         "summary": "Root Endpoint"
+      }
+    },
+    "/api/cognates/search": {
+      "get": {
+        "description": "Standardized regional cognates endpoint emitting deterministic QueryResponseEnvelope.",
+        "operationId": "get_regional_cognates_api_cognates_search_get",
+        "parameters": [
+          {
+            "description": "English anchor or Southeast Asian cognate lemma",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "English anchor or Southeast Asian cognate lemma",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Pagination page number",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Pagination page number",
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Hits per page",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "description": "Hits per page",
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional test hook to simulate rate-limited envelope responses",
+            "in": "query",
+            "name": "simulate_rate_limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional test hook to simulate rate-limited envelope responses",
+              "title": "Simulate Rate Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CognateSearchEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Guard refused cognate query"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Validation or blank query error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Get Regional Cognates",
+        "tags": [
+          "Regional Cognates",
+          "Regional Cognates"
+        ]
       }
     },
     "/api/v1/admin/curate-telemetry": {
@@ -601,11 +1590,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurationResponse"
+                  "$ref": "#/components/schemas/CurationEnvelope"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Admin curation refused"
           },
           "422": {
             "content": {
@@ -616,6 +1615,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Batch curation failure"
           }
         },
         "summary": "Curate Telemetry Batch",
@@ -648,16 +1657,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "title": "Response Get Top Unresolved Telemetry Api V1 Admin Telemetry Top Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/TelemetryTopEnvelope"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Admin operation refused"
           },
           "422": {
             "content": {
@@ -668,12 +1682,119 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Telemetry retrieval failure"
           }
         },
         "summary": "Get Top Unresolved Telemetry",
         "tags": [
           "Admin",
           "Admin Pipeline"
+        ]
+      }
+    },
+    "/api/v1/dictionary/search": {
+      "get": {
+        "description": "Standardized dictionary search endpoint emitting deterministic QueryResponseEnvelope.",
+        "operationId": "search_dictionary_api_v1_dictionary_search_get",
+        "parameters": [
+          {
+            "description": "Dictionary headword or query string",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Dictionary headword or query string",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional test hook to simulate rate-limited envelope responses",
+            "in": "query",
+            "name": "simulate_rate_limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional test hook to simulate rate-limited envelope responses",
+              "title": "Simulate Rate Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionarySearchEnvelope"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Guard refused query"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Validation or blank query error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Search Dictionary",
+        "tags": [
+          "Search",
+          "Search Engine"
         ]
       }
     },
@@ -695,10 +1816,22 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EtymologyMutationEnvelope"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Invalid edge parameters"
           },
           "422": {
             "content": {
@@ -709,6 +1842,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Edge insertion failure"
           }
         },
         "summary": "Create Etymology Graph Edge",
@@ -740,15 +1883,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/EtymologyNode"
-                  },
-                  "title": "Response Get Etymology Lineage Api V1 Etymology Lineage  Target Id  Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/EtymologyLineageEnvelope"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "No etymology lineage found"
           },
           "422": {
             "content": {
@@ -759,6 +1908,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Etymology traversal error"
           }
         },
         "summary": "Trace Etymological Lineage",
@@ -786,7 +1945,9 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/EtymologyMutationEnvelope"
+                }
               }
             },
             "description": "Successful Response"
@@ -800,6 +1961,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Root insertion failure"
           }
         },
         "summary": "Register Etymological Root",
@@ -827,7 +1998,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTriggerEnvelope"
+                }
               }
             },
             "description": "Successful Response"
@@ -836,11 +2009,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid trigger request payload"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Webhook trigger execution error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResponseEnvelope"
+                }
+              }
+            },
+            "description": "Background daemon unavailable"
           }
         },
         "summary": "Trigger Webhook",

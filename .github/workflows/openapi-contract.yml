@@ -1,0 +1,85 @@
+name: OpenAPI 3.1 Contract & Reason-Code Guard
+
+on:
+  push:
+    branches:
+      - main
+      - "**"
+    paths:
+      - "main.py"
+      - "app/**"
+      - "routers/**"
+      - "schemas/**"
+      - "scripts/export_openapi.py"
+      - "scripts/check_openapi_breaking.py"
+      - "openapi/v1/openapi.json"
+      - "tests/test_reason_code_enum_and_outcome_shape_validation.py"
+      - "tests/test_cross-checking_live_fastapi_reason_codes.py"
+      - ".github/workflows/openapi-contract.yml"
+  pull_request:
+    paths:
+      - "main.py"
+      - "app/**"
+      - "routers/**"
+      - "schemas/**"
+      - "scripts/export_openapi.py"
+      - "scripts/check_openapi_breaking.py"
+      - "openapi/v1/openapi.json"
+      - "tests/test_reason_code_enum_and_outcome_shape_validation.py"
+      - "tests/test_cross-checking_live_fastapi_reason_codes.py"
+      - ".github/workflows/openapi-contract.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: openapi-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openapi-contract-and-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+          pip install pytest fastapi httpx pydantic pyyaml
+
+      - name: Export OpenAPI 3.1 contract artifact
+        run: |
+          python3 scripts/export_openapi.py
+          test -f openapi/v1/openapi.json
+
+      - name: Run OpenAPI breaking-change diff guard
+        run: |
+          python3 scripts/check_openapi_breaking.py
+
+      - name: Validate reason-code enums, envelope shapes, and live FastAPI routes
+        env:
+          PYTEST_CURRENT_TEST: "1"
+          TYPESENSE_API_KEY: "test-typesense-api-key"
+        run: |
+          pytest -n 0 -v \
+            tests/test_reason_code_enum_and_outcome_shape_validation.py \
+            tests/test_cross-checking_live_fastapi_reason_codes.py
+
+      - name: Upload OpenAPI 3.1 contract artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: km-lexicon-openapi-3-1-spec
+          path: openapi/v1/openapi.json
+          if-no-files-found: warn

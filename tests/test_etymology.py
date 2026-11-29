@@ -1,13 +1,34 @@
 import os
 import sqlite3
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
+
 from main import app
 
-# Instantiate TestClient explicitly to avoid pytest fixture name collision
-# client = TestClient(app)
-
 TEST_DB = "test_km_lexicon.db"
+
+
+def _unwrap_payload(payload: Any) -> Any:
+    """Unwrap response envelopes such as {'data': {...}} while remaining idempotent."""
+    current = payload
+    for _ in range(4):
+        if isinstance(current, dict) and "data" in current and current["data"] is not None:
+            current = current["data"]
+        else:
+            break
+    return current
+
+
+def _extract_id(payload: Any) -> Any:
+    """Extract 'id' from either a direct dict or an envelope-wrapped dict."""
+    unwrapped = _unwrap_payload(payload)
+    if isinstance(unwrapped, dict) and "id" in unwrapped:
+        return unwrapped["id"]
+    if isinstance(payload, dict) and "id" in payload:
+        return payload["id"]
+    raise KeyError(f"'id' not found in response payload: {payload!r}")
 
 
 @pytest.fixture(autouse=True)
@@ -61,8 +82,6 @@ def setup_test_database():
     conn.commit()
     conn.close()
 
-    # Monkeypatch or set environment/router DB path if needed,
-    # or pass TEST_DB in tests. For this suite, we mock/patch the db_path variable in the router.
     import routers.etymology as etym_router
 
     original_db = getattr(etym_router, "DB_PATH", "km_lexicon.db")
@@ -74,6 +93,11 @@ def setup_test_database():
     if os.path.exists(TEST_DB):
         os.remove(TEST_DB)
 
+
+@pytest.fixture
+def client() -> TestClient:
+    """Provide a TestClient bound to the FastAPI app."""
+    return TestClient(app)
 
 
 def test_create_etymological_root(client):
@@ -87,13 +111,13 @@ def test_create_etymological_root(client):
         },
     )
     assert response.status_code == 201
-    data = response.json()
-    assert "id" in data
-    assert data["id"] == 1
+    unwrapped = _unwrap_payload(response.json())
+    assert isinstance(unwrapped, dict)
+    assert "id" in unwrapped
+    assert unwrapped["id"] == 1
 
 
 def test_create_etymology_edge_root_to_lexicon(client):
-    # First create a root
     root_res = client.post(
         "/api/v1/etymology/roots",
         json={
@@ -103,9 +127,9 @@ def test_create_etymology_edge_root_to_lexicon(client):
             "gloss_definition": "law",
         },
     )
-    root_id = root_res.json()["id"]
+    assert root_res.status_code == 201
+    root_id = _extract_id(root_res.json())
 
-    # Link root to lexicon entry ID 1 (ធម៌)
     edge_res = client.post(
         "/api/v1/etymology/edges",
         json={
@@ -118,11 +142,12 @@ def test_create_etymology_edge_root_to_lexicon(client):
         },
     )
     assert edge_res.status_code == 201
-    assert "id" in edge_res.json()
+    unwrapped_edge = _unwrap_payload(edge_res.json())
+    assert isinstance(unwrapped_edge, dict)
+    assert "id" in unwrapped_edge
 
 
 def test_get_etymology_lineage_recursive(client):
-    # 1. Create root (ID 1)
     root_res = client.post(
         "/api/v1/etymology/roots",
         json={
@@ -131,10 +156,10 @@ def test_get_etymology_lineage_recursive(client):
             "language_code": "sa",
         },
     )
-    root_id = root_res.json()["id"]
+    assert root_res.status_code == 201
+    root_id = _extract_id(root_res.json())
 
-    # 2. Link root to intermediate lexicon entry ID 1 (ធម៌)
-    client.post(
+    edge1_res = client.post(
         "/api/v1/etymology/edges",
         json={
             "source_root_id": root_id,
@@ -143,9 +168,9 @@ def test_get_etymology_lineage_recursive(client):
             "relation_type": "borrowing",
         },
     )
+    assert edge1_res.status_code == 201
 
-    # 3. Link lexicon entry ID 1 to compound lexicon entry ID 2 (ធម្មសាស្ត្រ)
-    client.post(
+    edge2_res = client.post(
         "/api/v1/etymology/edges",
         json={
             "source_root_id": None,
@@ -154,13 +179,14 @@ def test_get_etymology_lineage_recursive(client):
             "relation_type": "compound_component",
         },
     )
+    assert edge2_res.status_code == 201
 
-    # 4. Query lineage for compound word ID 2
     lineage_res = client.get("/api/v1/etymology/lineage/2")
     assert lineage_res.status_code == 200
-    nodes = lineage_res.json()
+    unwrapped_lineage = _unwrap_payload(lineage_res.json())
+    nodes = unwrapped_lineage["nodes"] if isinstance(unwrapped_lineage, dict) and "nodes" in unwrapped_lineage else unwrapped_lineage
 
-    # Should trace back through ID 1 to the root
+    assert isinstance(nodes, list)
     assert len(nodes) >= 2
     assert nodes[0]["target_lex_id"] == 2
     assert nodes[0]["parent_lex_id"] == 1

@@ -14,6 +14,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from fastapi import FastAPI
+from app.error_envelope import register_exception_handlers
+from app.rate_limit import attach_public_rate_limiter
+
+app = FastAPI(title="km_lexicon")
+
+# Register routers / middleware / exception handlers on `app` after it is defined
+register_exception_handlers(app)
+attach_public_rate_limiter(app)
+
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
 
@@ -74,6 +84,17 @@ app = FastAPI(
     version="4.4.0",
     lifespan=lifespan,
 )
+
+from app.error_envelope import (
+    GuardRefusedError,
+    LexiconNotFoundError,
+    QueryOutcome,
+    QueryResponseEnvelope,
+    RateLimitExceededError,
+    register_exception_handlers,
+)
+
+register_exception_handlers(app)
 
 app.add_middleware(RequestWiretapperMiddleware, target_prefix="services")
 
