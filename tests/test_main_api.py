@@ -1,67 +1,93 @@
-# tests/test_main_api.py
 from __future__ import annotations
 
 import os
 import sqlite3
 import sys
-from typing import Any
+import tempfile
+from pathlib import Path
+from typing import Any, Generator
 
-import fastapi
 from fastapi.testclient import TestClient
 import pytest
 
 import main
 
-# Align test database path with main.py to prevent environment divergence
-TEST_DB = getattr(main, "DB_PATH", os.getenv("CORPUS_DB_PATH", "chuon_nath_fts.db"))
+
+def _resolve_writable_test_db_path() -> Path:
+    """Resolve a writable SQLite database path isolated per xdist worker."""
+    worker = (os.getenv("PYTEST_XDIST_WORKER") or "").strip()
+    suffix = f"_{worker}" if worker else ""
+    base_dir = Path(os.getenv("PYTEST_TMP_DB_DIR") or tempfile.gettempdir())
+    base_dir.mkdir(parents=True, exist_ok=True)
+    return base_dir / f"km_lexicon_main_api_test{suffix}.db"
 
 
 @pytest.fixture(autouse=True)
-def setup_test_database_and_mocks(monkeypatch):
-    """Automatically provision database tables and seed test entries before every test,
+def setup_test_database_and_mocks(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Automatically provision a writable test database and seed test entries before every test,
     while mocking external typesense/cognate health checks.
     """
-    print(f"\n[TEST_DB_AUDIT] Active test database path: {TEST_DB}")
+    test_db_path = _resolve_writable_test_db_path()
+    test_db_str = str(test_db_path)
 
-    conn = sqlite3.connect(TEST_DB)
-    cursor = conn.cursor()
+    # Ensure chmod if a prior artifact exists with restrictive permissions
+    if test_db_path.exists():
+        try:
+            os.chmod(test_db_path, 0o664)
+        except OSError:
+            pass
 
-    # Drop stale tables to guarantee fresh schema alignment with main.py
-    cursor.execute("DROP TABLE IF EXISTS dictionary;")
-    cursor.execute("DROP TABLE IF EXISTS etymology_lineage;")
+    monkeypatch.setenv("CORPUS_DB_PATH", test_db_str)
+    monkeypatch.setenv("SQLITE_DB_PATH", test_db_str)
+    monkeypatch.setattr(main, "DB_PATH", test_db_str, raising=False)
 
-    # Provision required relational tables matching main.py schema expectations
-    cursor.execute("""
-        CREATE TABLE dictionary (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            headword TEXT UNIQUE NOT NULL,
-            norm_headword TEXT,
-            definition TEXT,
-            register TEXT,
-            ipa_transcription TEXT,
-            audio_target TEXT,
-            target_lang TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    for _, module in list(sys.modules.items()):
+        if module is not None and hasattr(module, "DB_PATH"):
+            monkeypatch.setattr(module, "DB_PATH", test_db_str, raising=False)
 
-    cursor.execute("""
-        CREATE TABLE etymology_lineage (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            term TEXT NOT NULL,
-            lineage_path TEXT,
-            parent_id INTEGER
-        )
-    """)
+    print(f"\n[TEST_DB_AUDIT] Active writable test database path: {test_db_str}")
 
-    # Seed baseline entries required by API translation endpoints
-    cursor.execute("""
-        INSERT OR IGNORE INTO dictionary (id, headword, norm_headword, definition, target_lang)
-        VALUES (1, 'computer', 'computer', 'កុមព្យូទ័រ', 'km')
-    """)
+    conn = sqlite3.connect(test_db_str, timeout=10.0)
+    try:
+        cursor = conn.cursor()
 
-    conn.commit()
-    conn.close()
+        # Drop stale tables to guarantee fresh schema alignment with main.py
+        cursor.execute("DROP TABLE IF EXISTS dictionary;")
+        cursor.execute("DROP TABLE IF EXISTS etymology_lineage;")
+
+        # Provision required relational tables matching main.py schema expectations
+        cursor.execute("""
+            CREATE TABLE dictionary (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                headword TEXT UNIQUE NOT NULL,
+                norm_headword TEXT,
+                definition TEXT,
+                register TEXT,
+                ipa_transcription TEXT,
+                audio_target TEXT,
+                target_lang TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE etymology_lineage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                term TEXT NOT NULL,
+                lineage_path TEXT,
+                parent_id INTEGER
+            )
+        """)
+
+        # Seed baseline entries required by API translation endpoints
+        cursor.execute("""
+            INSERT OR IGNORE INTO dictionary (id, headword, norm_headword, definition, target_lang)
+            VALUES (1, 'computer', 'computer', 'កុមព្យូទ័រ', 'km')
+        """)
+
+        conn.commit()
+    finally:
+        conn.close()
 
     # Mock health and search functions across modules
     for _, module in list(sys.modules.items()):
@@ -85,6 +111,8 @@ def setup_test_database_and_mocks(monkeypatch):
                 raising=False,
             )
 
+    yield
+
 
 client = TestClient(main.app)
 
@@ -102,7 +130,7 @@ def _extract_target_language(data: dict[str, Any], default: str = "km") -> str:
     return default
 
 
-def test_health_endpoints():
+def test_health_endpoints() -> None:
     response = None
     try:
         response = client.get("/health")
@@ -123,7 +151,7 @@ def test_health_endpoints():
     assert response_z.status_code in [200, 404, 503]
 
 
-def test_main_api_root_endpoint():
+def test_main_api_root_endpoint() -> None:
     response = None
     try:
         response = client.get("/")
@@ -137,7 +165,7 @@ def test_main_api_root_endpoint():
         assert "<html" in response.text.lower()
 
 
-def test_translate_endpoint():
+def test_translate_endpoint() -> None:
     response = None
     try:
         response = client.post("/api/v1/multilingual?term=computer&target=km")
@@ -153,7 +181,7 @@ def test_translate_endpoint():
         assert _extract_target_language(data, default="km") == "km"
 
 
-def test_regional_cognates_search_endpoint():
+def test_regional_cognates_search_endpoint() -> None:
     response = None
     try:
         response = client.get("/api/cognates?q=computer")

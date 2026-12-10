@@ -172,7 +172,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             reason=LookupErrorReason.SCHEMA_VALIDATION_FAILED.value,
             message="Request validation failed",
             status_code=422,
-            detail=exc.errors(),
+            detail=[{**err, "ctx": {k: (str(v) if isinstance(v, BaseException) else v) for k, v in (err.get("ctx") or {}).items()}} if isinstance(err.get("ctx"), dict) else err for err in exc.errors()],
         )
 
     @app.exception_handler(HTTPException)

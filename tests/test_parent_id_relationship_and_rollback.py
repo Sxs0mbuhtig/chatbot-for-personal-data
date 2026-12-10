@@ -52,13 +52,13 @@ def _ensure_seeded_parent(session: Session) -> dict:
 
 
 def test_etymology_lineage_parent_id_relationship_and_rollback(
-    db_session_isolation: Session,
+    writable_db_session: Session,
 ) -> None:
-    parent_row = _ensure_seeded_parent(db_session_isolation)
+    parent_row = _ensure_seeded_parent(writable_db_session)
     parent_id = parent_row["id"]
     parent_path = parent_row["lineage_path"]
 
-    db_session_isolation.execute(
+    writable_db_session.execute(
         text(
             """
             INSERT INTO etymology_lineage (term, lineage_path, parent_id)
@@ -73,7 +73,7 @@ def test_etymology_lineage_parent_id_relationship_and_rollback(
     )
 
     linked_row = (
-        db_session_isolation.execute(
+        writable_db_session.execute(
             text(
                 """
                 SELECT
@@ -108,14 +108,14 @@ def test_etymology_lineage_parent_id_relationship_and_rollback(
     ids=["child_lineage_rolled_back", "seeded_parent_preserved"],
 )
 def test_etymology_lineage_parent_id_changes_rolled_back(
-    db_session_isolation: Session,
+    writable_db_session: Session,
     term: str,
     expected_count: int,
 ) -> None:
     if term == "computer":
-        _ensure_seeded_parent(db_session_isolation)
+        _ensure_seeded_parent(writable_db_session)
 
-    count = db_session_isolation.execute(
+    count = writable_db_session.execute(
         text("SELECT COUNT(*) FROM etymology_lineage WHERE term = :term"),
         {"term": term},
     ).scalar_one()

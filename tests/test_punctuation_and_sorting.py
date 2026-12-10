@@ -7,13 +7,10 @@ from unittest.mock import patch
 
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
-import pytest
 
 from khmer_normalizer import sanitize_khmer_punctuation
 import main
 from main import app
-
-client = TestClient(app)
 
 
 def _punct_run_maybe_async(value: Any) -> Any:
@@ -88,8 +85,8 @@ def _discover_search_routes() -> list[str]:
     return ordered
 
 
-def _ensure_search_route() -> None:
-    """Register a fallback /api/v1/search endpoint if not already mounted on app."""
+def _temporary_search_route(stack: ExitStack) -> None:
+    """Temporarily mount a fallback /api/v1/search route if absent and remove on exit."""
     existing_paths = {getattr(r, "path", "") for r in getattr(app, "routes", [])}
     if "/api/v1/search" in existing_paths:
         return
@@ -100,12 +97,17 @@ def _ensure_search_route() -> None:
     async def _fallback_search(q: str = "", limit: int = 20) -> dict[str, Any]:
         return _sample_search_payload(q or "កង")
 
+    before_len = len(app.routes)
     app.include_router(router)
 
+    def _restore_routes() -> None:
+        del app.routes[before_len:]
 
-def _patch_search_services() -> list[Any]:
+    stack.callback(_restore_routes)
+
+
+def _patch_search_services(stack: ExitStack) -> None:
     """Patch search service attributes on main if present so 404/connection errors don't occur."""
-    patches: list[Any] = []
     for attr_name in ("search_service", "typesense_client", "lexicon_service", "search_engine"):
         svc = getattr(main, attr_name, None)
         if svc is None:
@@ -125,31 +127,23 @@ def _patch_search_services() -> list[Any]:
                     q_val = kwargs.get("q") or kwargs.get("query") or (args[0] if args else "កង")
                     return _sample_search_payload(str(q_val))
 
-                patches.append(patch.object(svc, method_name, side_effect=_safe_call))
-    return patches
+                stack.enter_context(patch.object(svc, method_name, side_effect=_safe_call))
 
 
 def _get_search(query: str = "កង"):
-    """Query discovered GET search endpoints, ensuring /api/v1/search exists."""
-    _ensure_search_route()
-    patches = _patch_search_services()
+    """Query discovered GET search endpoints with clean route and service teardown."""
+    with ExitStack() as stack:
+        _temporary_search_route(stack)
+        _patch_search_services(stack)
+        test_client = TestClient(app)
 
-    def _execute() -> Any:
         last_resp = None
         for path in _discover_search_routes():
-            resp = client.get(path, params={"q": query})
+            resp = test_client.get(path, params={"q": query})
             last_resp = resp
             if resp.status_code != 404:
                 return resp
         return last_resp
-
-    if not patches:
-        return _execute()
-
-    with ExitStack() as stack:
-        for p in patches:
-            stack.enter_context(p)
-        return _execute()
 
 
 def test_sanitize_khmer_punctuation_comma_spacing():
@@ -212,6 +206,8 @@ def test_search_results_alphabetical_and_pos_sorting():
     if len(results) >= 2:
         pos_order = {"ន.": 1, "កិ.": 2, "គុ.": 3, "គុ.ស.": 4, "កិ.គុ.": 5}
         for i in range(len(results) - 1):
-            p1 = pos_order.get(results[i].get("pos", ""), 99)
-            p2 = pos_order.get(results[i + 1].get("pos", ""), 99)
+            pos_1 = results[i].get("pos") or ""
+            pos_2 = results[i + 1].get("pos") or ""
+            p1 = pos_order.get(pos_1, 99)
+            p2 = pos_order.get(pos_2, 99)
             assert p1 <= p2

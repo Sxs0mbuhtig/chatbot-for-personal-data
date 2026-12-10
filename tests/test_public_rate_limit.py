@@ -1,318 +1,386 @@
 from __future__ import annotations
 
-import asyncio
-import importlib
-import sys
-import time
-from collections import defaultdict, deque
-from dataclasses import dataclass
-from enum import Enum
-from pathlib import Path
-from typing import Any, Callable, Deque, Dict, Optional, Tuple
+from collections.abc import Iterator
 
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.schemas import (
-    ErrorPayload,
-    QueryOutcome,
-    QueryResponseEnvelope,
-    RateLimitedReason,
+from app.rate_limit import (
+    ClientTier,
+    PublicRateLimitMiddleware,
+    TierPolicy,
+    attach_public_rate_limit_middleware,
+    attach_public_rate_limiter,
 )
+from app.schemas import QueryOutcome, RateLimitedReason
 
 
-def _resolve_or_define_rate_limit() -> Tuple[Any, Any, Any]:
-    """Use existing rate_limit module if present; otherwise define a self-contained fallback."""
-    for mod_name in ("app.rate_limit", "middleware.rate_limit", "rate_limit_middleware"):
-        try:
-            mod = importlib.import_module(mod_name)
-            return mod.ClientTier, mod.PublicRateLimitMiddleware, mod.TierPolicy
-        except ModuleNotFoundError:
-            continue
+class FakeClock:
+    """Deterministic monotonic clock for sliding-window rate-limit tests."""
 
-    root_dir = Path(__file__).resolve().parent.parent
-    candidate_paths = [
-        root_dir / "app" / "rate_limit.py",
-        root_dir / "middleware" / "rate_limit.py",
-        root_dir / "rate_limit_middleware.py",
-        Path.cwd() / "rate_limit_middleware.py",
-    ]
-    for path in candidate_paths:
-        if path.is_file():
-            spec = importlib.util.spec_from_file_location("app.rate_limit", path)
-            if spec and spec.loader:
-                mod = importlib.util.module_from_spec(spec)
-                sys.modules["app.rate_limit"] = mod
-                spec.loader.exec_module(mod)
-                return mod.ClientTier, mod.PublicRateLimitMiddleware, mod.TierPolicy
+    def __init__(self, start: float = 1000.0) -> None:
+        self.now = float(start)
 
-    class _ClientTier(str, Enum):
-        SANDBOX = "sandbox"
-        ACADEMIC = "academic"
-        DEVELOPER = "developer"
+    def __call__(self) -> float:
+        return self.now
 
-    @dataclass(frozen=True)
-    class _TierPolicy:
-        burst_limit: int
-        burst_window_seconds: float
-        sustained_limit: int
-        sustained_window_seconds: float = 60.0
-
-    def _resolve_tier_and_key(request: Request) -> Tuple[_ClientTier, str]:
-        api_key = (request.headers.get("X-API-Key") or "").strip()
-        if api_key:
-            lower_key = api_key.lower()
-            if lower_key.startswith(("acad_", "academic_")):
-                return _ClientTier.ACADEMIC, f"key:academic:{api_key}"
-            if lower_key.startswith(("dev_", "developer_", "km_dev_")):
-                return _ClientTier.DEVELOPER, f"key:developer:{api_key}"
-
-        explicit_tier = (request.headers.get("X-Client-Tier") or "").strip().lower()
-        client_ip = request.client.host if request.client and request.client.host else "unknown"
-        if explicit_tier == _ClientTier.ACADEMIC.value:
-            return _ClientTier.ACADEMIC, f"tier:academic:{client_ip}"
-        if explicit_tier == _ClientTier.DEVELOPER.value:
-            return _ClientTier.DEVELOPER, f"tier:developer:{client_ip}"
-
-        return _ClientTier.SANDBOX, f"sandbox:{client_ip}"
-
-    class _PublicRateLimitMiddleware(BaseHTTPMiddleware):
-        def __init__(
-            self,
-            app,
-            policies: Optional[Dict[_ClientTier, _TierPolicy]] = None,
-            bypass_prefixes: Tuple[str, ...] = (
-                "/api/v1/admin/curate-telemetry",
-                "/api/v1/events/trigger",
-                "/internal/",
-                "/ollama",
-                "/embeddings",
-                "/health",
-                "/docs",
-                "/redoc",
-                "/openapi.json",
-            ),
-        ) -> None:
-            super().__init__(app)
-            self.policies = policies or {
-                _ClientTier.SANDBOX: _TierPolicy(10, 5.0, 60, 60.0),
-                _ClientTier.ACADEMIC: _TierPolicy(30, 5.0, 300, 60.0),
-                _ClientTier.DEVELOPER: _TierPolicy(60, 5.0, 900, 60.0),
-            }
-            self.bypass_prefixes = bypass_prefixes
-            self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
-            self._lock = asyncio.Lock()
-
-        async def dispatch(self, request: Request, call_next: Callable) -> Response:
-            path = request.url.path
-            if request.method == "OPTIONS" or any(path.startswith(p) for p in self.bypass_prefixes):
-                return await call_next(request)
-
-            tier, bucket_key = _resolve_tier_and_key(request)
-            policy = self.policies.get(tier, self.policies[_ClientTier.SANDBOX])
-            now = time.monotonic()
-            retry_after_seconds: Optional[int] = None
-            remaining_sustained: int = policy.sustained_limit
-
-            async with self._lock:
-                timestamps = self._buckets[bucket_key]
-                cutoff = now - max(policy.burst_window_seconds, policy.sustained_window_seconds)
-                while timestamps and timestamps[0] <= cutoff:
-                    timestamps.popleft()
-
-                burst_cutoff = now - policy.burst_window_seconds
-                burst_count = sum(1 for ts in timestamps if ts > burst_cutoff)
-                sustained_count = len(timestamps)
-
-                if burst_count >= policy.burst_limit:
-                    oldest_in_burst = next(ts for ts in timestamps if ts > burst_cutoff)
-                    retry_after_seconds = max(
-                        1, int(policy.burst_window_seconds - (now - oldest_in_burst)) + 1
-                    )
-                elif sustained_count >= policy.sustained_limit:
-                    oldest_in_sustained = timestamps[0]
-                    retry_after_seconds = max(
-                        1, int(policy.sustained_window_seconds - (now - oldest_in_sustained)) + 1
-                    )
-                else:
-                    timestamps.append(now)
-                    remaining_sustained = max(0, policy.sustained_limit - (sustained_count + 1))
-
-            if retry_after_seconds is not None:
-                envelope = QueryResponseEnvelope(
-                    outcome=QueryOutcome.RATE_LIMITED,
-                    reason=RateLimitedReason.RATE_LIMIT_EXCEEDED.value,
-                    data=None,
-                    error=ErrorPayload(
-                        code=RateLimitedReason.RATE_LIMIT_EXCEEDED.value,
-                        message=(
-                            f"Rate limit exceeded for '{tier.value}' client tier; "
-                            f"retry after {retry_after_seconds}s"
-                        ),
-                        detail={
-                            "tier": tier.value,
-                            "retry_after_seconds": retry_after_seconds,
-                            "burst_limit": policy.burst_limit,
-                            "sustained_limit": policy.sustained_limit,
-                        },
-                    ),
-                )
-                return JSONResponse(
-                    status_code=429,
-                    content=envelope.model_dump(mode="json"),
-                    headers={
-                        "Retry-After": str(retry_after_seconds),
-                        "X-RateLimit-Tier": tier.value,
-                        "X-RateLimit-Limit": str(policy.sustained_limit),
-                        "X-RateLimit-Remaining": "0",
-                    },
-                )
-
-            response = await call_next(request)
-            response.headers["X-RateLimit-Tier"] = tier.value
-            response.headers["X-RateLimit-Limit"] = str(policy.sustained_limit)
-            response.headers["X-RateLimit-Remaining"] = str(remaining_sustained)
-            return response
-
-    return _ClientTier, _PublicRateLimitMiddleware, _TierPolicy
+    def advance(self, seconds: float) -> None:
+        self.now += float(seconds)
 
 
-ClientTier, PublicRateLimitMiddleware, TierPolicy = _resolve_or_define_rate_limit()
+@pytest.fixture(autouse=True)
+def _enforce_rate_limit_in_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Ensure rate-limit enforcement is active during rate-limiter unit/integration tests."""
+    monkeypatch.setenv("KM_TEST_ENFORCE_RATE_LIMIT", "1")
+    yield
 
 
-def _build_rate_limited_test_app() -> FastAPI:
-    """Create an isolated FastAPI app with tight tier policies for deterministic testing."""
-    test_app = FastAPI(title="km_lexicon Rate Limit Test App")
+@pytest.fixture
+def clock() -> FakeClock:
+    """Provide a fresh deterministic clock per test."""
+    return FakeClock(start=1000.0)
 
-    tight_policies = {
+
+def _default_policies() -> dict[ClientTier, TierPolicy]:
+    return {
         ClientTier.SANDBOX: TierPolicy(
             burst_limit=2,
-            burst_window_seconds=10.0,
+            burst_window_seconds=5.0,
             sustained_limit=4,
             sustained_window_seconds=60.0,
         ),
         ClientTier.ACADEMIC: TierPolicy(
-            burst_limit=4,
-            burst_window_seconds=10.0,
-            sustained_limit=8,
+            burst_limit=3,
+            burst_window_seconds=5.0,
+            sustained_limit=6,
             sustained_window_seconds=60.0,
         ),
         ClientTier.DEVELOPER: TierPolicy(
-            burst_limit=6,
-            burst_window_seconds=10.0,
-            sustained_limit=12,
+            burst_limit=5,
+            burst_window_seconds=5.0,
+            sustained_limit=10,
             sustained_window_seconds=60.0,
         ),
     }
 
-    test_app.add_middleware(PublicRateLimitMiddleware, policies=tight_policies)
 
-    @test_app.get("/api/v1/dictionary/search")
-    async def search_stub(q: str = "computer") -> dict[str, Any]:
-        return {
-            "outcome": QueryOutcome.PERMITTED.value,
-            "reason": "exact_match",
-            "data": {"query": q, "entries": []},
-            "error": None,
-        }
+def _build_test_app(
+    *,
+    clock: FakeClock,
+    policies: dict[ClientTier, TierPolicy] | None = None,
+    allow_tier_header_override: bool = False,
+    trusted_proxies: tuple[str, ...] = ("127.0.0.1", "::1", "192.168.200.1"),
+) -> FastAPI:
+    app = FastAPI()
 
-    @test_app.post("/api/v1/admin/curate-telemetry")
-    async def curate_stub() -> dict[str, Any]:
-        return {"status": "curated", "processed_count": 1}
+    @app.get("/api/v1/query")
+    async def public_query() -> dict[str, str]:
+        return {"status": "ok"}
 
-    @test_app.post("/api/v1/events/trigger")
-    async def trigger_stub() -> dict[str, Any]:
+    @app.options("/api/v1/query")
+    async def public_query_options() -> dict[str, str]:
+        return {"status": "options"}
+
+    # Bypass / internal routes
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "healthy"}
+
+    @app.get("/docs")
+    async def docs() -> dict[str, str]:
+        return {"status": "docs"}
+
+    @app.get("/api/v1/admin/curate-telemetry")
+    async def curate_telemetry() -> dict[str, str]:
+        return {"status": "telemetry"}
+
+    @app.post("/api/v1/events/trigger")
+    async def events_trigger() -> dict[str, str]:
         return {"status": "triggered"}
 
-    @test_app.get("/internal/ollama/health")
-    async def ollama_health_stub() -> dict[str, Any]:
-        return {"status": "ok", "engine": "ollama"}
+    @app.post("/api/v1/batch/run")
+    async def batch_run() -> dict[str, str]:
+        return {"status": "batch"}
 
-    return test_app
+    @app.post("/curate/next")
+    async def curate_next() -> dict[str, str]:
+        return {"status": "curating"}
+
+    @app.get("/internal/metrics")
+    async def internal_metrics() -> dict[str, str]:
+        return {"status": "internal"}
+
+    @app.post("/ollama/generate")
+    async def ollama_generate() -> dict[str, str]:
+        return {"status": "ollama"}
+
+    @app.post("/embeddings/encode")
+    async def embeddings_encode() -> dict[str, str]:
+        return {"status": "embeddings"}
+
+    attach_public_rate_limiter(
+        app,
+        enabled=True,
+        policies=policies or _default_policies(),
+        trusted_proxies=trusted_proxies,
+        clock=clock,
+        allow_tier_header_override=allow_tier_header_override,
+    )
+    return app
 
 
-def test_sandbox_tier_enforces_burst_limit_and_retry_after():
-    """Unauthenticated sandbox callers hit 429 with Retry-After and QueryResponseEnvelope."""
-    app = _build_rate_limited_test_app()
-    with TestClient(app) as client:
-        r1 = client.get("/api/v1/dictionary/search", params={"q": "kpu"})
+def test_sandbox_hits_429_while_developer_and_academic_continue_succeeding(clock: FakeClock) -> None:
+    clock.now = 700.0
+    app = _build_test_app(
+        clock=clock,
+        policies={
+            ClientTier.SANDBOX: TierPolicy(
+                burst_limit=1,
+                burst_window_seconds=10.0,
+                sustained_limit=2,
+                sustained_window_seconds=60.0,
+            ),
+            ClientTier.ACADEMIC: TierPolicy(
+                burst_limit=2,
+                burst_window_seconds=10.0,
+                sustained_limit=5,
+                sustained_window_seconds=60.0,
+            ),
+            ClientTier.DEVELOPER: TierPolicy(
+                burst_limit=4,
+                burst_window_seconds=10.0,
+                sustained_limit=10,
+                sustained_window_seconds=60.0,
+            ),
+        },
+    )
+
+    with TestClient(app, client=("198.51.100.77", 50000)) as client:
+        assert client.get("/api/v1/query").status_code == 200
+        sandbox_429 = client.get("/api/v1/query")
+        assert sandbox_429.status_code == 429
+        assert int(sandbox_429.headers["Retry-After"]) >= 1
+        assert sandbox_429.headers["X-RateLimit-Tier"] == "sandbox"
+
+        acad_ok = client.get("/api/v1/query", headers={"X-API-Key": "acad_test_key"})
+        assert acad_ok.status_code == 200
+        assert acad_ok.headers["X-RateLimit-Tier"] == "academic"
+
+        dev_ok = client.get("/api/v1/query", headers={"X-API-Key": "dev_test_key"})
+        assert dev_ok.status_code == 200
+        assert dev_ok.headers["X-RateLimit-Tier"] == "developer"
+
+
+def test_tier_policy_validation_rejects_non_positive_values() -> None:
+    with pytest.raises(ValueError, match="burst_limit"):
+        TierPolicy(burst_limit=0, burst_window_seconds=5.0, sustained_limit=10)
+    with pytest.raises(ValueError, match="sustained_limit"):
+        TierPolicy(burst_limit=2, burst_window_seconds=5.0, sustained_limit=0)
+    with pytest.raises(ValueError, match="burst_window_seconds"):
+        TierPolicy(burst_limit=2, burst_window_seconds=0.0, sustained_limit=10)
+    with pytest.raises(ValueError, match="sustained_window_seconds"):
+        TierPolicy(
+            burst_limit=2,
+            burst_window_seconds=5.0,
+            sustained_limit=10,
+            sustained_window_seconds=-1.0,
+        )
+
+
+def test_attach_alias_and_middleware_class_available() -> None:
+    assert attach_public_rate_limit_middleware is attach_public_rate_limiter
+    assert PublicRateLimitMiddleware is not None
+
+
+def test_burst_limit_vs_sustained_limit_triggers_and_recovery(clock: FakeClock) -> None:
+    clock.now = 100.0
+    app = _build_test_app(clock=clock)
+
+    with TestClient(app, client=("198.51.100.10", 50000)) as client:
+        r1 = client.get("/api/v1/query")
         assert r1.status_code == 200
         assert r1.headers["X-RateLimit-Tier"] == "sandbox"
         assert r1.headers["X-RateLimit-Limit"] == "4"
         assert r1.headers["X-RateLimit-Remaining"] == "3"
+        assert r1.headers["X-RateLimit-Burst-Limit"] == "2"
+        assert r1.headers["X-RateLimit-Burst-Remaining"] == "1"
 
-        r2 = client.get("/api/v1/dictionary/search", params={"q": "kpu"})
+        clock.advance(1.0)
+        r2 = client.get("/api/v1/query")
         assert r2.status_code == 200
         assert r2.headers["X-RateLimit-Remaining"] == "2"
+        assert r2.headers["X-RateLimit-Burst-Remaining"] == "0"
 
-        r3 = client.get("/api/v1/dictionary/search", params={"q": "kpu"})
+        clock.advance(1.0)
+        r3 = client.get("/api/v1/query")
         assert r3.status_code == 429
-        assert "Retry-After" in r3.headers
         assert int(r3.headers["Retry-After"]) >= 1
-        assert r3.headers["X-RateLimit-Tier"] == "sandbox"
         assert r3.headers["X-RateLimit-Remaining"] == "0"
+        assert r3.headers["X-RateLimit-Burst-Remaining"] == "0"
 
         body = r3.json()
         assert body["outcome"] == QueryOutcome.RATE_LIMITED.value
         assert body["reason"] == RateLimitedReason.RATE_LIMIT_EXCEEDED.value
-        assert body["data"] is None
-        assert body["error"]["code"] == RateLimitedReason.RATE_LIMIT_EXCEEDED.value
+        assert body["error"]["detail"]["limit_scope"] == "burst"
         assert body["error"]["detail"]["tier"] == "sandbox"
 
+        clock.advance(4.0)
+        r4 = client.get("/api/v1/query")
+        assert r4.status_code == 200
+        assert r4.headers["X-RateLimit-Remaining"] == "1"
+        assert r4.headers["X-RateLimit-Burst-Remaining"] == "1"
 
-def test_academic_and_developer_tiers_have_higher_burst_quotas():
-    """Academic and developer API keys sustain higher burst traffic than unauthenticated sandbox."""
-    app = _build_rate_limited_test_app()
-    with TestClient(app) as client:
-        acad_headers = {"X-API-Key": "acad_research_001"}
-        for i in range(4):
-            resp = client.get("/api/v1/dictionary/search", params={"q": "test"}, headers=acad_headers)
-            assert resp.status_code == 200, f"Academic request {i+1} unexpectedly failed"
+        clock.advance(1.0)
+        r5 = client.get("/api/v1/query")
+        assert r5.status_code == 200
+        assert r5.headers["X-RateLimit-Remaining"] == "0"
+        assert r5.headers["X-RateLimit-Burst-Remaining"] == "0"
+
+        clock.advance(6.0)
+        r6 = client.get("/api/v1/query")
+        assert r6.status_code == 429
+        assert r6.json()["error"]["detail"]["limit_scope"] == "sustained"
+        assert int(r6.headers["Retry-After"]) >= 40
+
+        clock.advance(48.0)
+        r7 = client.get("/api/v1/query")
+        assert r7.status_code == 200
+        assert r7.headers["X-RateLimit-Tier"] == "sandbox"
+
+
+def test_bearer_tokens_and_api_keys_resolve_tiers_and_isolate_buckets(clock: FakeClock) -> None:
+    clock.now = 200.0
+    app = _build_test_app(clock=clock)
+
+    with TestClient(app, client=("198.51.100.20", 50000)) as client:
+        acad_headers = {"Authorization": "Bearer academic_khmer_research_01"}
+        for expected_remaining in ("5", "4", "3"):
+            resp = client.get("/api/v1/query", headers=acad_headers)
+            assert resp.status_code == 200
             assert resp.headers["X-RateLimit-Tier"] == "academic"
+            assert resp.headers["X-RateLimit-Limit"] == "6"
+            assert resp.headers["X-RateLimit-Remaining"] == expected_remaining
 
-        acad_throttled = client.get("/api/v1/dictionary/search", params={"q": "test"}, headers=acad_headers)
-        assert acad_throttled.status_code == 429
-        assert acad_throttled.json()["error"]["detail"]["tier"] == "academic"
+        blocked = client.get("/api/v1/query", headers=acad_headers)
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["detail"]["tier"] == "academic"
+        assert blocked.json()["error"]["detail"]["limit_scope"] == "burst"
 
-        dev_headers = {"X-API-Key": "km_dev_live_key_001"}
-        for i in range(6):
-            resp = client.get("/api/v1/dictionary/search", params={"q": "test"}, headers=dev_headers)
-            assert resp.status_code == 200, f"Developer request {i+1} unexpectedly failed"
-            assert resp.headers["X-RateLimit-Tier"] == "developer"
+        dev_headers = {"Authorization": "Bearer km_dev_partner_99"}
+        dev_resp = client.get("/api/v1/query", headers=dev_headers)
+        assert dev_resp.status_code == 200
+        assert dev_resp.headers["X-RateLimit-Tier"] == "developer"
+        assert dev_resp.headers["X-RateLimit-Limit"] == "10"
+        assert dev_resp.headers["X-RateLimit-Burst-Limit"] == "5"
+        assert dev_resp.headers["X-RateLimit-Burst-Remaining"] == "4"
 
-        dev_throttled = client.get("/api/v1/dictionary/search", params={"q": "test"}, headers=dev_headers)
-        assert dev_throttled.status_code == 429
-        assert dev_throttled.json()["error"]["detail"]["tier"] == "developer"
+        unknown_resp = client.get(
+            "/api/v1/query", headers={"Authorization": "Bearer random_unknown_token"}
+        )
+        assert unknown_resp.status_code == 200
+        assert unknown_resp.headers["X-RateLimit-Tier"] == "sandbox"
+
+        both_resp = client.get(
+            "/api/v1/query",
+            headers={
+                "X-API-Key": "dev_explicit_key_1",
+                "Authorization": "Bearer academic_should_not_win",
+            },
+        )
+        assert both_resp.status_code == 200
+        assert both_resp.headers["X-RateLimit-Tier"] == "developer"
 
 
-def test_distinct_api_keys_maintain_isolated_buckets():
-    """Different API keys do not exhaust each other's rate-limit buckets."""
-    app = _build_rate_limited_test_app()
-    with TestClient(app) as client:
-        key_a = {"X-API-Key": "acad_lab_alpha"}
-        key_b = {"X-API-Key": "acad_lab_beta"}
+def test_x_client_tier_header_ignored_by_default_and_honored_only_when_enabled(
+    clock: FakeClock,
+) -> None:
+    clock.now = 300.0
 
-        for _ in range(4):
-            assert client.get("/api/v1/dictionary/search", headers=key_a).status_code == 200
-        assert client.get("/api/v1/dictionary/search", headers=key_a).status_code == 429
+    strict_app = _build_test_app(clock=clock, allow_tier_header_override=False)
+    with TestClient(strict_app, client=("198.51.100.30", 50000)) as strict_client:
+        resp = strict_client.get("/api/v1/query", headers={"X-Client-Tier": "developer"})
+        assert resp.status_code == 200
+        assert resp.headers["X-RateLimit-Tier"] == "sandbox"
 
-        # Key B should still have its full burst allowance
-        assert client.get("/api/v1/dictionary/search", headers=key_b).status_code == 200
+    override_app = _build_test_app(clock=clock, allow_tier_header_override=True)
+    with TestClient(override_app, client=("198.51.100.30", 50000)) as override_client:
+        resp_override = override_client.get("/api/v1/query", headers={"X-Client-Tier": "academic"})
+        assert resp_override.status_code == 200
+        assert resp_override.headers["X-RateLimit-Tier"] == "academic"
 
 
-def test_internal_batch_and_ollama_paths_bypass_public_rate_limiter():
-    """Internal batch curation, webhook triggers, and Ollama/internal paths are not rate limited."""
-    app = _build_rate_limited_test_app()
-    with TestClient(app) as client:
-        for _ in range(10):
-            r_curate = client.post("/api/v1/admin/curate-telemetry")
-            assert r_curate.status_code == 200
-            assert "X-RateLimit-Tier" not in r_curate.headers
+def test_trusted_proxy_forwarding_vs_untrusted_peer_spoofing(clock: FakeClock) -> None:
+    clock.now = 400.0
+    app = _build_test_app(clock=clock)
 
-            r_trigger = client.post("/api/v1/events/trigger")
-            assert r_trigger.status_code == 200
+    with TestClient(app, client=("127.0.0.1", 50000)) as trusted_client:
+        assert (
+            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}).status_code
+            == 200
+        )
+        assert (
+            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}).status_code
+            == 200
+        )
+        assert (
+            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}).status_code
+            == 429
+        )
+        assert (
+            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.2"}).status_code
+            == 200
+        )
 
-            r_internal = client.get("/internal/ollama/health")
-            assert r_internal.status_code == 200
+    with TestClient(app, client=("198.51.100.99", 50000)) as untrusted_client:
+        assert (
+            untrusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "10.0.0.1"}).status_code
+            == 200
+        )
+        assert (
+            untrusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "10.0.0.2"}).status_code
+            == 200
+        )
+        assert (
+            untrusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "10.0.0.3"}).status_code
+            == 429
+        )
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("GET", "/health"),
+        ("GET", "/docs"),
+        ("GET", "/api/v1/admin/curate-telemetry"),
+        ("POST", "/api/v1/events/trigger"),
+        ("POST", "/api/v1/batch/run"),
+        ("POST", "/curate/next"),
+        ("GET", "/internal/metrics"),
+        ("POST", "/ollama/generate"),
+        ("POST", "/embeddings/encode"),
+        ("OPTIONS", "/api/v1/query"),
+    ],
+)
+def test_bypass_routes_and_options_are_never_rate_limited(
+    clock: FakeClock, method: str, path: str
+) -> None:
+    clock.now = 500.0
+    app = _build_test_app(
+        clock=clock,
+        policies={
+            ClientTier.SANDBOX: TierPolicy(
+                burst_limit=1,
+                burst_window_seconds=60.0,
+                sustained_limit=1,
+                sustained_window_seconds=60.0,
+            ),
+        },
+    )
+
+    with TestClient(app, client=("198.51.100.55", 50000)) as client:
+        for _ in range(5):
+            resp = client.request(method, path)
+            assert resp.status_code == 200
+            assert "X-RateLimit-Limit" not in resp.headers
+            assert "X-RateLimit-Remaining" not in resp.headers

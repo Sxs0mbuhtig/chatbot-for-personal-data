@@ -1,4 +1,3 @@
-# routers/search.py
 from __future__ import annotations
 
 import asyncio
@@ -16,7 +15,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from app.error_envelope import (
     GuardRefusedError,
@@ -26,16 +25,43 @@ from app.error_envelope import (
     RateLimitExceededError,
     RateLimitedReason,
 )
-from khmer_normalizer import clean_khmer_text as normalize_khmer
-from khmer_normalizer import sanitize_khmer_punctuation
+from khmer_normalizer import (
+    GuardRefusedError as NormalizerGuardRefusedError,
+    clean_khmer_text as normalize_khmer,
+    sanitize_khmer_punctuation,
+    validate_non_empty_query,
+)
 from schemas.search import EducationalCard, SearchResponse
 from services.lexicon_aggregator import aggregate_entry_results
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 load_dotenv(dotenv_path=ROOT_DIR / ".env", override=False)
+
+try:
+    from variant_generator import (
+        MAX_VARIANTS_PER_QUERY as _VG_MAX_VARIANTS,
+        generate_tier2_variants as _vg_generate_tier2_variants,
+        normalize_khmer_query as _vg_normalize_khmer_query,
+    )
+except ImportError:
+    _VG_MAX_VARIANTS = 10
+    _vg_generate_tier2_variants = None
+    _vg_normalize_khmer_query = None
 
 logger = logging.getLogger("km_lexicon.routers.search")
 router = APIRouter(tags=["Search Engine"])
+
+_DB_ENV_KEYS: Tuple[str, ...] = (
+    "CORPUS_DB_PATH",
+    "SQLITE_DB_PATH",
+    "DB_PATH",
+    "DATABASE_PATH",
+    "SQLITE_PATH",
+    "DICTIONARY_DB_PATH",
+)
 
 _TS_COLLECTION_NAME = os.getenv("TYPESENSE_COLLECTION", "km_lexicon_entries")
 _TS_COLLECTION_CACHE_TTL_SECONDS = float(os.getenv("TYPESENSE_COLLECTION_TTL", "30.0"))
@@ -82,10 +108,77 @@ class DictionarySearchEnvelope(QueryResponseEnvelope[SearchResponse]):
     )
 
 
+def _resolve_active_db_path() -> Path:
+    """Resolve active SQLite path across module attributes and environment overrides."""
+    if isinstance(DB_PATH, (str, os.PathLike)) and str(DB_PATH).strip():
+        return Path(str(DB_PATH).strip())
+
+    for mod_name in ("main", "routers.dictionary"):
+        mod = sys.modules.get(mod_name)
+        if mod is not None:
+            candidate = getattr(mod, "DB_PATH", None)
+            if isinstance(candidate, (str, os.PathLike)) and str(candidate).strip():
+                return Path(str(candidate).strip())
+
+    for env_key in _DB_ENV_KEYS:
+        env_val = os.getenv(env_key)
+        if env_val and env_val.strip():
+            return Path(env_val.strip())
+
+    return Path("chuon_nath_fts.db")
+
+
 def _sanitize_search_query(raw_query: str) -> str:
     """Strip unsafe SQL/script/path/control fragments from a normalized query string."""
     cleaned = _UNSAFE_FRAGMENT_RE.sub("", raw_query or "")
-    return cleaned.strip()
+    if callable(_vg_normalize_khmer_query):
+        return _vg_normalize_khmer_query(cleaned)
+    return " ".join(cleaned.split()).strip()
+
+
+def _generate_bounded_variants(
+    query: str,
+    max_variants: int = _VG_MAX_VARIANTS,
+) -> List[str]:
+    """Generate bounded Tier 2 candidate variants via variant_generator without mutating input."""
+    cap = max(0, min(int(max_variants), _VG_MAX_VARIANTS))
+    if not query or cap <= 0:
+        return []
+
+    if callable(_vg_generate_tier2_variants):
+        raw_variants = _vg_generate_tier2_variants(query, max_variants=cap)
+        candidates: List[str] = []
+        seen = {query}
+        for item in raw_variants:
+            cleaned_item = _sanitize_search_query(str(item))
+            if cleaned_item and cleaned_item not in seen:
+                seen.add(cleaned_item)
+                candidates.append(cleaned_item)
+                if len(candidates) >= cap:
+                    return candidates
+        return candidates
+
+    swaps = (
+        ("ន", "ណ"),
+        ("ណ", "ន"),
+        ("ដ", "ត"),
+        ("ត", "ដ"),
+        ("ល", "ឡ"),
+        ("ឡ", "ល"),
+    )
+    candidates = []
+    seen = {query}
+
+    for src, dst in swaps:
+        if src in query:
+            variant = query.replace(src, dst)
+            if variant not in seen:
+                seen.add(variant)
+                candidates.append(variant)
+                if len(candidates) >= cap:
+                    return candidates
+
+    return candidates
 
 
 def _init_typesense_client() -> Any:
@@ -170,8 +263,9 @@ def _get_dictionary_columns(conn: sqlite3.Connection, db_key: str) -> Set[str]:
 
     rows = conn.execute("PRAGMA table_info(dictionary)").fetchall()
     cols = {row["name"] for row in rows if "name" in row.keys()}
-    with _CACHE_LOCK:
-        _TABLE_COLUMNS_CACHE[cache_key] = cols
+    if cols:
+        with _CACHE_LOCK:
+            _TABLE_COLUMNS_CACHE[cache_key] = cols
     return cols
 
 
@@ -226,7 +320,7 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any
     if not cleaned_query:
         return []
 
-    db_path = Path(DB_PATH)
+    db_path = _resolve_active_db_path()
     if not db_path.exists():
         return []
 
@@ -234,6 +328,7 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any
     try:
         with sqlite3.connect(resolved_key, timeout=5.0) as conn:
             conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 5000;")
             cols = _get_dictionary_columns(conn, resolved_key)
             desired_cols = [
                 c
@@ -325,7 +420,8 @@ def _record_unmatched_query(cleaned_query: str) -> None:
         if not _LOG_DIR_INITIALIZED:
             with _CACHE_LOCK:
                 if not _LOG_DIR_INITIALIZED:
-                    log_path.parent.mkdir(parents=True, exist_ok=True)
+                    if str(log_path.parent) not in {"", "."}:
+                        log_path.parent.mkdir(parents=True, exist_ok=True)
                     _LOG_DIR_INITIALIZED = True
         ts = datetime.now(timezone.utc).isoformat()
         with log_path.open("a", encoding="utf-8") as fh:
@@ -370,6 +466,7 @@ def _build_search_response(
     aggregated: List[Any],
     categorized: Dict[str, List[Any]],
     domain_ref: Optional[Dict[str, Any]],
+    resolved_variant: Optional[str] = None,
 ) -> SearchResponse:
     """Construct SearchResponse with exact required and enriched fields from schemas/search.py."""
     total_count = len(aggregated)
@@ -391,7 +488,7 @@ def _build_search_response(
         status=status_val,
         is_official_chuon_nath=is_official,
         total=total_count,
-        resolved_variant=cleaned_query if is_official else None,
+        resolved_variant=resolved_variant if is_official else None,
         educational_card=card,
         results=aggregated,
         categorized_compounds=categorized,
@@ -405,13 +502,24 @@ def _execute_lexicon_lookup(
 ) -> SearchResponse:
     """Resolve dictionary entries from Typesense or SQLite fallback into SearchResponse."""
     safe_query = _sanitize_search_query(cleaned_query)
+    resolved_term = safe_query
     entries = _query_typesense(safe_query, limit=limit)
     if not entries:
         entries = _query_sqlite_fallback(safe_query, limit=limit)
 
+    if not entries:
+        for variant in _generate_bounded_variants(safe_query, max_variants=_VG_MAX_VARIANTS):
+            variant_entries = _query_typesense(variant, limit=limit)
+            if not variant_entries:
+                variant_entries = _query_sqlite_fallback(variant, limit=limit)
+            if variant_entries:
+                entries = variant_entries
+                resolved_term = variant
+                break
+
     aggregated, categorized, domain_ref = _run_aggregator(
         entries=entries,
-        cleaned_query=safe_query,
+        cleaned_query=resolved_term,
     )
 
     return _build_search_response(
@@ -419,6 +527,7 @@ def _execute_lexicon_lookup(
         aggregated=aggregated,
         categorized=categorized,
         domain_ref=domain_ref,
+        resolved_variant=resolved_term if aggregated else None,
     )
 
 
@@ -440,13 +549,22 @@ async def search_dictionary(
     ),
 ) -> DictionarySearchEnvelope:
     """Standardized dictionary search endpoint emitting deterministic QueryResponseEnvelope."""
-    if simulate_rate_limit and simulate_rate_limit.strip().lower() in {"1", "true", "yes"}:
+    if simulate_rate_limit and str(simulate_rate_limit).strip().lower() in {"1", "true", "yes"}:
         raise RateLimitExceededError(
             message="Rate limit exceeded for dictionary search",
             reason=RateLimitedReason.RATE_LIMIT_EXCEEDED,
         )
 
-    sanitized = sanitize_khmer_punctuation(q or "")
+    try:
+        validated_query = validate_non_empty_query(str(q or ""))
+    except NormalizerGuardRefusedError as exc:
+        raise GuardRefusedError(
+            message=str(exc) or "Query parameter 'q' must not be empty or whitespace",
+            reason=GuardRefusedReason.POLICY_BLOCKED,
+            status_code=422,
+        ) from exc
+
+    sanitized = sanitize_khmer_punctuation(validated_query)
     cleaned = normalize_khmer(sanitized).strip()
     if not cleaned:
         raise GuardRefusedError(
@@ -455,11 +573,17 @@ async def search_dictionary(
             status_code=422,
         )
 
+    try:
+        parsed_limit = max(1, min(50, int(limit)))
+    except (TypeError, ValueError):
+        parsed_limit = 10
+
     search_payload = await asyncio.to_thread(
         _execute_lexicon_lookup,
         cleaned,
-        limit=limit,
+        limit=parsed_limit,
     )
+
     return DictionarySearchEnvelope(
         outcome=QueryOutcome.PERMITTED,
         reason=None,

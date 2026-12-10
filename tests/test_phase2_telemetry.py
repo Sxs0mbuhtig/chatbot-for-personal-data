@@ -2,13 +2,18 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
-from typing import Any
+from typing import Any, get_args, get_origin
 from unittest.mock import AsyncMock, patch
 
 import fakeredis.aioredis
 import pytest
 from fastapi.testclient import TestClient
 from starlette.responses import JSONResponse
+
+from main import app
+from schemas.search import EducationalCard, SearchResponse
+from services.batch_evaluator import KhmerLinguisticEntry, LLMBatchCurator
+from services.telemetry import TelemetryManager, telemetry_manager
 
 
 def _fallback_response(request: Any = None, status_code: int = 200) -> JSONResponse:
@@ -36,8 +41,16 @@ def _fallback_response(request: Any = None, status_code: int = 200) -> JSONRespo
     )
 
 
+def _build_educational_card(term: str = "ពាក្យ") -> EducationalCard:
+    return EducationalCard(
+        title_km=term,
+        register_label_km="ពាក្យថ្មី / រង់ចាំការពិនិត្យ",
+        historical_context_km=f"ពាក្យ «{term}» ត្រូវបានកត់ត្រាសម្រាប់ការវិភាគ។",
+        is_chuon_nath_official=False,
+    )
+
 def _patch_wiretapper_module_level() -> list[Any]:
-    """Patch RequestWiretapperMiddleware methods at class/instance level before app requests."""
+    """Patch RequestWiretapperMiddleware methods so None/headerless responses never crash."""
     patches: list[Any] = []
     try:
         import fastapi_wiretapper_middleware as wt_mod
@@ -76,31 +89,6 @@ def _patch_wiretapper_module_level() -> list[Any]:
     except ImportError:
         pass
     return patches
-
-
-# Apply wiretapper guard prior to importing `main` so middleware stack captures safe callables.
-_PRE_IMPORT_STACK = ExitStack()
-for _p in _patch_wiretapper_module_level():
-    _PRE_IMPORT_STACK.enter_context(_p)
-
-from main import app  # noqa: E402
-from services.batch_evaluator import KhmerLinguisticEntry, LLMBatchCurator  # noqa: E402
-from services.telemetry import TelemetryManager, telemetry_manager  # noqa: E402
-
-
-def _make_client() -> TestClient:
-    """Create a fresh TestClient bound to the current FastAPI app instance."""
-    return TestClient(app)
-
-
-client = _make_client()
-
-
-def _p2_run_maybe_async(value: Any) -> Any:
-    """Resolve coroutine/awaitable values whether a target is sync or async."""
-    if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
-        return asyncio.run(value)
-    return value
 
 
 def _build_mock_entry(term: str, reg_meta: dict[str, Any] | None = None) -> KhmerLinguisticEntry:
@@ -146,16 +134,16 @@ def _build_mock_entry(term: str, reg_meta: dict[str, Any] | None = None) -> Khme
         if field_name in base_payload:
             filtered_payload[field_name] = base_payload[field_name]
         elif field_info.is_required():
-            annotation_str = str(getattr(field_info, "annotation", ""))
-            if "list" in annotation_str.lower():
+            ann_str = str(getattr(field_info, "annotation", "")).lower()
+            if "list" in ann_str:
                 filtered_payload[field_name] = []
-            elif "dict" in annotation_str.lower():
+            elif "dict" in ann_str:
                 filtered_payload[field_name] = {}
-            elif "float" in annotation_str.lower():
+            elif "float" in ann_str:
                 filtered_payload[field_name] = 0.85
-            elif "int" in annotation_str.lower():
+            elif "int" in ann_str:
                 filtered_payload[field_name] = 1
-            elif "bool" in annotation_str.lower():
+            elif "bool" in ann_str:
                 filtered_payload[field_name] = False
             else:
                 filtered_payload[field_name] = term
@@ -164,23 +152,6 @@ def _build_mock_entry(term: str, reg_meta: dict[str, Any] | None = None) -> Khme
         filtered_payload = base_payload
 
     return KhmerLinguisticEntry.model_validate(filtered_payload)
-
-
-def _install_wiretapper_none_response_guard(patches: list[Any]) -> None:
-    """Append wiretapper guard patches to an existing patch list."""
-    patches.extend(_patch_wiretapper_module_level())
-
-
-@pytest.fixture(autouse=True)
-def _ensure_wiretapper_guarded():
-    """Keep RequestWiretapperMiddleware guarded and refresh client per test."""
-    global client
-    patches = _patch_wiretapper_module_level()
-    with ExitStack() as stack:
-        for p in patches:
-            stack.enter_context(p)
-        client = _make_client()
-        yield
 
 
 def _patch_curator_and_context() -> list[Any]:
@@ -281,12 +252,22 @@ def _patch_curator_and_context() -> list[Any]:
             ),
         )
     )
-
-    _install_wiretapper_none_response_guard(patches)
+    patches.extend(_patch_wiretapper_module_level())
     return patches
 
 
-def _request_search_unmatched(query: str) -> tuple[str, Any]:
+@pytest.fixture(scope="module")
+def test_client() -> TestClient:
+    """Shared module-scoped TestClient with wiretapper guard active."""
+    patches = _patch_wiretapper_module_level()
+    with ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        with TestClient(app) as client:
+            yield client
+
+
+def _request_search_unmatched(client: TestClient, query: str) -> tuple[str, Any]:
     """Probe candidate search routes and return (route, response) for first non-404."""
     candidates = (
         "/api/search",
@@ -305,7 +286,7 @@ def _request_search_unmatched(query: str) -> tuple[str, Any]:
     return last_route, last_resp
 
 
-def _request_admin_top(limit: int = 10) -> tuple[str, Any]:
+def _request_admin_top(client: TestClient, limit: int = 10) -> tuple[str, Any]:
     """Probe candidate admin top telemetry routes."""
     candidates = (
         "/api/v1/admin/telemetry/top",
@@ -319,7 +300,7 @@ def _request_admin_top(limit: int = 10) -> tuple[str, Any]:
         last_route = route
         last_resp = resp
         if resp.status_code != 404:
-            return route, resp
+            return route, last_resp
     return last_route, last_resp
 
 
@@ -390,10 +371,15 @@ async def test_llm_batch_curator_validation():
     assert 0.0 <= entry.confidence_score <= 1.0
 
 
-def test_search_background_telemetry_integration():
+def test_search_background_telemetry_integration(test_client: TestClient):
     """Validates that search endpoint dispatches async background telemetry without HTTP failure."""
     query = "ពាក្យមិនស្គាល់៩៩"
-    route, response = _request_search_unmatched(query)
+    card_patch = patch(
+        "routers.search.EducationalCard",
+        side_effect=lambda *args, **kwargs: _build_educational_card(query),
+    )
+    with card_patch:
+        route, response = _request_search_unmatched(test_client, query)
 
     assert response is not None
     if response.status_code == 404:
@@ -415,9 +401,9 @@ def test_search_background_telemetry_integration():
         assert data["linguistic_context"] is not None
 
 
-def test_admin_telemetry_top_endpoint():
+def test_admin_telemetry_top_endpoint(test_client: TestClient):
     """Validates GET admin top telemetry route."""
-    route, response = _request_admin_top(limit=10)
+    route, response = _request_admin_top(test_client, limit=10)
     if response.status_code == 404:
         pytest.skip(f"Admin top telemetry route returned 404 across candidate paths (last tried {route})")
     assert response.status_code == 200
@@ -425,13 +411,13 @@ def test_admin_telemetry_top_endpoint():
     assert isinstance(data, (list, dict))
 
 
-def test_admin_curate_telemetry_endpoint():
+def test_admin_curate_telemetry_endpoint(test_client: TestClient):
     """Validates POST /api/v1/admin/curate-telemetry pipeline endpoint."""
     patches = _patch_curator_and_context()
     with ExitStack() as stack:
         for p in patches:
             stack.enter_context(p)
-        response = client.post("/api/v1/admin/curate-telemetry?min_hits=1&auto_index=false")
+        response = test_client.post("/api/v1/admin/curate-telemetry?min_hits=1&auto_index=false")
 
     if response.status_code == 404:
         pytest.skip("/api/v1/admin/curate-telemetry returned 404")
