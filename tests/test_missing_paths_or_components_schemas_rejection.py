@@ -4,10 +4,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import conftest as km_conftest
 import pytest
 import yaml
-
-import conftest as km_conftest
 
 INVALID_OPENAPI_CONTRACTS: list[tuple[str, dict[str, Any]]] = [
     (
@@ -41,7 +40,9 @@ INVALID_OPENAPI_CONTRACTS: list[tuple[str, dict[str, Any]]] = [
         {
             "openapi": "3.1.0",
             "info": {"title": "km_lexicon", "version": "1.0.0"},
-            "paths": {"/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}},
+            "paths": {
+                "/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}
+            },
         },
     ),
     (
@@ -49,7 +50,9 @@ INVALID_OPENAPI_CONTRACTS: list[tuple[str, dict[str, Any]]] = [
         {
             "openapi": "3.1.0",
             "info": {"title": "km_lexicon", "version": "1.0.0"},
-            "paths": {"/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}},
+            "paths": {
+                "/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}
+            },
             "components": {},
         },
     ),
@@ -58,7 +61,9 @@ INVALID_OPENAPI_CONTRACTS: list[tuple[str, dict[str, Any]]] = [
         {
             "openapi": "3.1.0",
             "info": {"title": "km_lexicon", "version": "1.0.0"},
-            "paths": {"/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}},
+            "paths": {
+                "/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}
+            },
             "components": {"schemas": ["DictionaryEntry"]},
         },
     ),
@@ -76,7 +81,7 @@ def _validate_contract_required_sections(contract: Any) -> None:
             return
 
     if not isinstance(contract, dict):
-        raise ValueError("OpenAPI contract must be a dictionary")
+        raise TypeError("OpenAPI contract must be a dictionary")
 
     paths = contract.get("paths")
     if not isinstance(paths, dict) or not paths:
@@ -84,7 +89,7 @@ def _validate_contract_required_sections(contract: Any) -> None:
 
     components = contract.get("components")
     if not isinstance(components, dict):
-        raise ValueError("OpenAPI contract must define a 'components' mapping")
+        raise TypeError("OpenAPI contract must define a 'components' mapping")
 
     schemas = components.get("schemas")
     if not isinstance(schemas, dict) or not schemas:
@@ -105,12 +110,16 @@ def test_openapi_contract_missing_paths_or_components_schemas_is_rejected(
     invalid_contract: dict[str, Any],
 ) -> None:
     spec_file = tmp_path / f"{case_label}.yaml"
-    spec_file.write_text(yaml.safe_dump(invalid_contract, sort_keys=False), encoding="utf-8")
+    spec_file.write_text(
+        yaml.safe_dump(invalid_contract, sort_keys=False), encoding="utf-8"
+    )
 
     loaded = yaml.safe_load(spec_file.read_text(encoding="utf-8"))
 
     for attr_name in ("OPENAPI_CONTRACT_PATH", "openapi_contract_path"):
-        if hasattr(km_conftest, attr_name) and not callable(getattr(km_conftest, attr_name)):
+        if hasattr(km_conftest, attr_name) and not callable(
+            getattr(km_conftest, attr_name)
+        ):
             monkeypatch.setattr(km_conftest, attr_name, spec_file)
 
     with pytest.raises((ValueError, KeyError, TypeError, AssertionError)):
@@ -126,7 +135,11 @@ def test_json_formatted_contract_missing_schemas_is_rejected(
             {
                 "openapi": "3.1.0",
                 "info": {"title": "km_lexicon", "version": "1.0.0"},
-                "paths": {"/dictionary": {"get": {"responses": {"200": {"description": "OK"}}}}},
+                "paths": {
+                    "/dictionary": {
+                        "get": {"responses": {"200": {"description": "OK"}}}
+                    }
+                },
                 "components": {},
             }
         ),

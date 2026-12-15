@@ -1,7 +1,7 @@
 import json
-from pathlib import Path
 import socket
 import tempfile
+from pathlib import Path
 
 from moderate import inspect_query_with_log
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Consolidate remaining Batch B & C duplicate definitions onto shared_lexicon_helpers.py."""
+
 from __future__ import annotations
 
 import argparse
@@ -76,25 +77,28 @@ TOP_LEVEL_REPLACEMENTS: dict[str, dict[str, str]] = {
             "    return _shared_hash_user_ip(ip)\n"
         ),
         "_load_json": (
-            "def _load_json(filepath):\n"
-            "    return load_json_dict(filepath)\n"
+            "def _load_json(filepath):\n    return load_json_dict(filepath)\n"
         ),
         "_save_json": (
-            "def _save_json(filepath, data):\n"
-            "    save_json_dict(filepath, data)\n"
+            "def _save_json(filepath, data):\n    save_json_dict(filepath, data)\n"
         ),
     },
 }
 
 
-def replace_top_level_defs(file_path: Path, func_replacements: dict[str, str], apply: bool) -> list[str]:
+def replace_top_level_defs(
+    file_path: Path, func_replacements: dict[str, str], apply: bool
+) -> list[str]:
     source = file_path.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(file_path))
     lines = source.splitlines(keepends=True)
 
     spans: list[tuple[int, int, str, str]] = []
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in func_replacements:
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name in func_replacements
+        ):
             start = node.lineno - 1
             end = getattr(node, "end_lineno", node.lineno)
             spans.append((start, end, node.name, func_replacements[node.name]))
@@ -102,7 +106,9 @@ def replace_top_level_defs(file_path: Path, func_replacements: dict[str, str], a
     if not spans:
         return []
 
-    for start, end, _, replacement in sorted(spans, key=lambda item: item[0], reverse=True):
+    for start, end, _, replacement in sorted(
+        spans, key=lambda item: item[0], reverse=True
+    ):
         lines[start:end] = [replacement]
 
     updated = "".join(lines)
@@ -113,7 +119,9 @@ def replace_top_level_defs(file_path: Path, func_replacements: dict[str, str], a
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Replace duplicate top-level Batch B/C functions.")
+    parser = argparse.ArgumentParser(
+        description="Replace duplicate top-level Batch B/C functions."
+    )
     parser.add_argument("root", nargs="?", default=".", help="Repository root")
     parser.add_argument("--apply", action="store_true", help="Write changes to disk")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)

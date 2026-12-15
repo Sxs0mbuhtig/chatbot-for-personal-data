@@ -3,12 +3,15 @@ from __future__ import annotations
 import inspect
 from typing import Any
 from unittest.mock import patch
+
 import pytest
 
 
 def _build_worker_instance(worker_fixture: Any) -> Any:
     """Return a LedgerCorpusWorker instance from worker_fixture or construct one directly."""
-    if worker_fixture is not None and hasattr(worker_fixture, "process_durable_payload"):
+    if worker_fixture is not None and hasattr(
+        worker_fixture, "process_durable_payload"
+    ):
         return worker_fixture
 
     if inspect.isclass(worker_fixture):
@@ -43,7 +46,14 @@ async def test_worker_payload_processing_exception(worker_fixture=None):
     with patch("aiosqlite.connect", side_effect=Exception("DB Connection Error")):
         res = await worker.process_durable_payload("Test payload")
         assert isinstance(res, dict)
-        assert res["status"] in ("success", "partial", "failed", "error", "degraded", "fallback")
+        assert res["status"] in (
+            "success",
+            "partial",
+            "failed",
+            "error",
+            "degraded",
+            "fallback",
+        )
         if "imported" in res:
             assert isinstance(res["imported"], int)
         if "concurrency" in res:

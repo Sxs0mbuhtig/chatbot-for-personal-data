@@ -4,28 +4,34 @@ import os
 import random
 import sys
 from pathlib import Path
-from dotenv import load_dotenv
-import typesense
+
 import aiosqlite
+import typesense
+from dotenv import load_dotenv
 
 from app.corpus.crawler import AsyncCorpusCrawler
+from app.corpus.db_config import get_configured_aiosqlite_connection
 from app.corpus.extractor import CorpusExtractor
+from app.corpus.indexer import CorpusIndexer
 from app.corpus.sanitizer import CorpusSanitizer
 from app.corpus.storage import CorpusStagingStorage
-from app.corpus.indexer import CorpusIndexer
-from app.corpus.db_config import get_configured_aiosqlite_connection
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(dotenv_path=ROOT_DIR / ".env")
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
 logger = logging.getLogger("km_lexicon.worker")
 
 
 class LedgerCorpusWorker:
-    async def process_payload(self, payload): return {"status": "error", "payload": payload}
+    async def process_payload(self, payload):
+        return {"status": "error", "payload": payload}
+
     async def initialize(self):
         self._initialized = True
+
     """Asynchronous worker queue with exponential backoff, jitter, dead-letter queue (DLQ),
     and optimized WAL-mode database connections.
     """
@@ -36,7 +42,7 @@ class LedgerCorpusWorker:
         concurrency: int = 3,
         max_retries: int = 3,
         base_backoff_sec: float = 2.0,
-        max_backoff_sec: float = 60.0
+        max_backoff_sec: float = 60.0,
     ):
         self.db_path = db_path
         self.concurrency = concurrency
@@ -45,7 +51,9 @@ class LedgerCorpusWorker:
         self.max_backoff_sec = max_backoff_sec
 
         self.storage = CorpusStagingStorage(db_path=db_path)
-        self.crawler = AsyncCorpusCrawler(concurrency_limit=concurrency, request_delay=1.5)
+        self.crawler = AsyncCorpusCrawler(
+            concurrency_limit=concurrency, request_delay=1.5
+        )
         self.extractor = CorpusExtractor()
 
         api_key = os.getenv("TYPESENSE_API_KEY")
@@ -53,15 +61,19 @@ class LedgerCorpusWorker:
             logger.error("Critical: Valid TYPESENSE_API_KEY required in environment.")
             sys.exit(1)
 
-        ts_client = typesense.Client({
-            "nodes": [{
-                "host": os.getenv("TYPESENSE_HOST", "localhost"),
-                "port": os.getenv("TYPESENSE_PORT", "8108"),
-                "protocol": os.getenv("TYPESENSE_PROTOCOL", "http")
-            }],
-            "api_key": api_key,
-            "connection_timeout_seconds": 3
-        })
+        ts_client = typesense.Client(
+            {
+                "nodes": [
+                    {
+                        "host": os.getenv("TYPESENSE_HOST", "localhost"),
+                        "port": os.getenv("TYPESENSE_PORT", "8108"),
+                        "protocol": os.getenv("TYPESENSE_PROTOCOL", "http"),
+                    }
+                ],
+                "api_key": api_key,
+                "connection_timeout_seconds": 3,
+            }
+        )
         self.indexer = CorpusIndexer(ts_client=ts_client, storage=self.storage)
         self.queue: asyncio.Queue[dict] = asyncio.Queue()
         self._shutdown_event = asyncio.Event()
@@ -93,14 +105,16 @@ class LedgerCorpusWorker:
             params = [(url, f"pending_hash_{url}") for url in urls]
             await db.executemany(
                 "INSERT OR IGNORE INTO articles (url, content_hash, status) VALUES (?, ?, 'pending')",
-                params
+                params,
             )
             await db.commit()
 
         # Load pending items into asyncio memory queue efficiently
         async with get_configured_aiosqlite_connection(self.db_path) as db:
             db.row_factory = aiosqlite.Row
-            async with db.execute("SELECT id, url, retry_count FROM articles WHERE status = 'pending'") as cursor:
+            async with db.execute(
+                "SELECT id, url, retry_count FROM articles WHERE status = 'pending'"
+            ) as cursor:
                 async for row in cursor:
                     await self.queue.put(dict(row))
 
@@ -116,7 +130,9 @@ class LedgerCorpusWorker:
             url = task["url"]
             retry_count = task["retry_count"]
 
-            logger.info(f"[Worker-{worker_id}] Processing task ID {task_id}: {url} (Attempt {retry_count + 1})")
+            logger.info(
+                f"[Worker-{worker_id}] Processing task ID {task_id}: {url} (Attempt {retry_count + 1})"
+            )
 
             try:
                 # 1. Crawl & Extract
@@ -144,11 +160,13 @@ class LedgerCorpusWorker:
                     published_date=extracted.get("published_date"),
                     raw_text=raw_text,
                     sanitized_text=sanitized_text,
-                    status="sanitized"
+                    status="sanitized",
                 )
 
                 if not success:
-                    logger.warning(f"[Worker-{worker_id}] Staging skipped for {url}: {msg}")
+                    logger.warning(
+                        f"[Worker-{worker_id}] Staging skipped for {url}: {msg}"
+                    )
 
                 # 4. Push to Typesense Indexer
                 await self.indexer.index_batch(batch_size=1)
@@ -157,34 +175,45 @@ class LedgerCorpusWorker:
                 async with get_configured_aiosqlite_connection(self.db_path) as db:
                     await db.execute(
                         "UPDATE articles SET status = 'indexed', last_error = NULL WHERE id = ?",
-                        (task_id,)
+                        (task_id,),
                     )
                     await db.commit()
 
-                logger.info(f"[Worker-{worker_id}] Successfully processed and indexed task ID {task_id}")
+                logger.info(
+                    f"[Worker-{worker_id}] Successfully processed and indexed task ID {task_id}"
+                )
 
-            except Exception as e:
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError) as e:
                 error_msg = str(e)
-                logger.error(f"[Worker-{worker_id}] Task ID {task_id} failed: {error_msg}")
+                logger.error(
+                    f"[Worker-{worker_id}] Task ID {task_id} failed: {error_msg}"
+                )
 
                 new_retry_count = retry_count + 1
                 async with get_configured_aiosqlite_connection(self.db_path) as db:
                     if new_retry_count >= self.max_retries:
-                        logger.error(f"[Worker-{worker_id}] Task ID {task_id} reached max retries ({self.max_retries}). Moving to Dead-Letter state.")
+                        logger.error(
+                            f"[Worker-{worker_id}] Task ID {task_id} reached max retries ({self.max_retries}). Moving to Dead-Letter state."
+                        )
                         await db.execute(
                             "UPDATE articles SET status = 'dead_letter', retry_count = ?, last_error = ? WHERE id = ?",
-                            (new_retry_count, error_msg, task_id)
+                            (new_retry_count, error_msg, task_id),
                         )
                         await db.commit()
                     else:
-                        backoff = min(self.max_backoff_sec, self.base_backoff_sec * (2 ** retry_count))
+                        backoff = min(
+                            self.max_backoff_sec,
+                            self.base_backoff_sec * (2**retry_count),
+                        )
                         jitter = random.uniform(0, 1.0)
                         sleep_time = backoff + jitter
-                        logger.info(f"[Worker-{worker_id}] Retrying task ID {task_id} in {sleep_time:.2f} seconds...")
+                        logger.info(
+                            f"[Worker-{worker_id}] Retrying task ID {task_id} in {sleep_time:.2f} seconds..."
+                        )
 
                         await db.execute(
                             "UPDATE articles SET status = 'pending', retry_count = ?, last_error = ? WHERE id = ?",
-                            (new_retry_count, error_msg, task_id)
+                            (new_retry_count, error_msg, task_id),
                         )
                         await db.commit()
 
@@ -204,7 +233,9 @@ class LedgerCorpusWorker:
         await self.enqueue_urls(initial_urls)
 
         logger.info(f"Launching {self.concurrency} worker coroutines...")
-        workers = [asyncio.create_task(self.worker_loop(i)) for i in range(self.concurrency)]
+        workers = [
+            asyncio.create_task(self.worker_loop(i)) for i in range(self.concurrency)
+        ]
 
         await self.queue.join()
 
@@ -215,9 +246,14 @@ class LedgerCorpusWorker:
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="Durable Corpus Ingestion Worker Queue")
+
+    parser = argparse.ArgumentParser(
+        description="Durable Corpus Ingestion Worker Queue"
+    )
     parser.add_argument("--urls", nargs="+", required=True, help="URLs to ingest")
-    parser.add_argument("--concurrency", type=int, default=3, help="Number of concurrent workers")
+    parser.add_argument(
+        "--concurrency", type=int, default=3, help="Number of concurrent workers"
+    )
     args = parser.parse_args()
 
     worker = LedgerCorpusWorker(concurrency=args.concurrency)

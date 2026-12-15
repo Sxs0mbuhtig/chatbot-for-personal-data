@@ -4,12 +4,12 @@ import inspect
 import logging
 import os
 import warnings
-from typing import Any, List, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 import typesense
 from dotenv import load_dotenv
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.error_envelope import (
@@ -17,10 +17,12 @@ from app.error_envelope import (
     GuardRefusedReason,
     QueryOutcome,
     QueryResponseEnvelope,
-    RateLimitExceededError,
     RateLimitedReason,
+    RateLimitExceededError,
 )
-from app.routers.cognates import search_regional_cognates as _canon_search_regional_cognates
+from app.routers.cognates import (
+    search_regional_cognates as _canon_search_regional_cognates,
+)
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -37,7 +39,9 @@ _raw_api_key = (os.getenv("TYPESENSE_API_KEY") or "").strip()
 typesense_api_key = _raw_api_key or "test-typesense-api-key-fallback"
 typesense_url = (os.getenv("TYPESENSE_URL") or "http://localhost:8108").strip()
 
-parsed_url = urlparse(typesense_url if "://" in typesense_url else f"http://{typesense_url}")
+parsed_url = urlparse(
+    typesense_url if "://" in typesense_url else f"http://{typesense_url}"
+)
 host = parsed_url.hostname or "localhost"
 port = parsed_url.port or 8108
 protocol = parsed_url.scheme or "http"
@@ -53,19 +57,19 @@ client = typesense.Client(
 
 class CognateHit(BaseModel):
     id: str
-    english_anchor: Optional[str] = None
-    kh_lemma: Optional[str] = None
-    th_lemma: Optional[str] = None
-    lo_lemma: Optional[str] = None
-    vi_lemma: Optional[str] = None
-    cognate_type: Optional[str] = None
-    confidence_score: Optional[float] = None
+    english_anchor: str | None = None
+    kh_lemma: str | None = None
+    th_lemma: str | None = None
+    lo_lemma: str | None = None
+    vi_lemma: str | None = None
+    cognate_type: str | None = None
+    confidence_score: float | None = None
 
 
 class CognateSearchResponse(BaseModel):
     found: int
     page: int
-    hits: List[CognateHit]
+    hits: list[CognateHit]
 
 
 class CognateSearchEnvelope(QueryResponseEnvelope[CognateSearchResponse]):
@@ -75,7 +79,7 @@ class CognateSearchEnvelope(QueryResponseEnvelope[CognateSearchResponse]):
         default=QueryOutcome.PERMITTED,
         description="Deterministic outcome for regional cognate search requests",
     )
-    data: Optional[CognateSearchResponse] = Field(
+    data: CognateSearchResponse | None = Field(
         default=None,
         description="Structured regional cognate payload when outcome is 'permitted'",
     )
@@ -125,22 +129,34 @@ def _normalize_cognate_payload(raw_result: Any, page: int) -> CognateSearchRespo
     "/search",
     response_model=CognateSearchEnvelope,
     responses={
-        403: {"model": QueryResponseEnvelope, "description": "Guard refused cognate query"},
-        422: {"model": QueryResponseEnvelope, "description": "Validation or blank query error"},
+        403: {
+            "model": QueryResponseEnvelope,
+            "description": "Guard refused cognate query",
+        },
+        422: {
+            "model": QueryResponseEnvelope,
+            "description": "Validation or blank query error",
+        },
         429: {"model": QueryResponseEnvelope, "description": "Rate limit exceeded"},
     },
 )
 async def get_regional_cognates(
-    q: str = Query(default="", description="English anchor or Southeast Asian cognate lemma"),
+    q: str = Query(
+        default="", description="English anchor or Southeast Asian cognate lemma"
+    ),
     page: int = Query(default=1, ge=1, description="Pagination page number"),
     per_page: int = Query(default=10, ge=1, le=50, description="Hits per page"),
-    simulate_rate_limit: Optional[str] = Query(
+    simulate_rate_limit: str | None = Query(
         default=None,
         description="Optional test hook to simulate rate-limited envelope responses",
     ),
 ) -> CognateSearchEnvelope:
     """Standardized regional cognates endpoint emitting deterministic QueryResponseEnvelope."""
-    if simulate_rate_limit and simulate_rate_limit.strip().lower() in {"1", "true", "yes"}:
+    if simulate_rate_limit and simulate_rate_limit.strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }:
         raise RateLimitExceededError(
             message="Rate limit exceeded for regional cognates search",
             reason=RateLimitedReason.RATE_LIMIT_EXCEEDED,
@@ -155,16 +171,25 @@ async def get_regional_cognates(
         )
 
     try:
-        res = search_regional_cognates(q=cleaned, page=page, per_page=per_page)
+        try:
+            res = search_regional_cognates(q=cleaned, page=page, per_page=per_page)
+        except TypeError:
+            res = search_regional_cognates(cleaned)
         if inspect.isawaitable(res):
             res = await res
-    except TypeError:
-        res = search_regional_cognates(cleaned)
-        if inspect.isawaitable(res):
-            res = await res
-    except Exception as exc:
-        logger.debug(f"Canonical cognate lookup fallback for '{cleaned}': {exc}")
-        res = {"found": 0, "page": page, "hits": []}
+        payload = _normalize_cognate_payload(res, page=page)
+    except (HTTPException, RateLimitExceededError, GuardRefusedError):
+        raise
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        logger.warning(f"Cognate lookup fallback for '{cleaned}': {exc}")
+        payload = CognateSearchResponse(found=0, page=page, hits=[])
+
+    return CognateSearchEnvelope(
+        outcome=QueryOutcome.PERMITTED,
+        reason=None,
+        data=payload,
+        error=None,
+    )
 
     payload = _normalize_cognate_payload(res, page=page)
     return CognateSearchEnvelope(

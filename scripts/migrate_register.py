@@ -1,7 +1,7 @@
-from scripts.migrate_regional_cognates import run_migration as _canon_run_migration
 import asyncio
-import aiosqlite
 import os
+
+from scripts.migrate_regional_cognates import run_migration as _canon_run_migration
 
 DB_PATH = os.getenv("DB_PATH", "chuon_nath_fts.db")
 

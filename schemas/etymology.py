@@ -1,12 +1,11 @@
 from pydantic import BaseModel, ConfigDict
-from typing import Optional, List
 
 
 class EtymologicalRootCreate(BaseModel):
     lemma_original: str
     transliteration: str
     language_code: str
-    gloss_definition: Optional[str] = None
+    gloss_definition: str | None = None
 
 
 class EtymologicalRootResponse(BaseModel):
@@ -14,7 +13,7 @@ class EtymologicalRootResponse(BaseModel):
     lemma_original: str
     transliteration: str
     language_code: str
-    gloss_definition: Optional[str] = None
+    gloss_definition: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -23,7 +22,7 @@ class EtymologyEdgeCreate(BaseModel):
     source_root_id: int
     target_lexicon_id: int
     relation_type: str = "borrowing"
-    notes: Optional[str] = None
+    notes: str | None = None
 
 
 class LineageNode(BaseModel):
@@ -33,11 +32,11 @@ class LineageNode(BaseModel):
     lemma_original: str
     transliteration: str
     language_code: str
-    gloss_definition: Optional[str] = None
+    gloss_definition: str | None = None
 
 
 class EtymologyLineageResponse(BaseModel):
     lexicon_id: int
     direction: str
     lineage_depth: int
-    nodes: List[LineageNode]
+    nodes: list[LineageNode]

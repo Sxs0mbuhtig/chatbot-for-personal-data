@@ -3,8 +3,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Any, Optional
 from collections.abc import Callable
+from typing import Any
 
 logger = logging.getLogger("km_lexicon.circuit_breaker")
 
@@ -31,7 +31,7 @@ class TypesenseCircuitBreaker:
         self.failure_count = 0
         self.state = "CLOSED"
 
-    def record_breaker_failure(self, payload: Optional[Any] = None) -> None:
+    def record_breaker_failure(self, payload: Any | None = None) -> None:
         """Increment failure count, trip circuit if threshold reached, and push to DLQ."""
         self.failure_count += 1
         self.last_failure_time = time.time()
@@ -58,14 +58,13 @@ class TypesenseCircuitBreaker:
         if self.state == "OPEN":
             if time.time() - self.last_failure_time > self.recovery_timeout:
                 self.state = "HALF-OPEN"
-                logger.info("Recovery timeout elapsed. Circuit breaker entering HALF-OPEN state.")
+                logger.info(
+                    "Recovery timeout elapsed. Circuit breaker entering HALF-OPEN state."
+                )
                 return True
             return False
 
-        if self.state == "HALF-OPEN":
-            return True
-
-        return False
+        return self.state == "HALF-OPEN"
 
     async def execute(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         """Execute a synchronous or asynchronous operation protected by the circuit breaker."""

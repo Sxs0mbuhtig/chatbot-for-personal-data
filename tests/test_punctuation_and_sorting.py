@@ -8,8 +8,8 @@ from unittest.mock import patch
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
-from khmer_normalizer import sanitize_khmer_punctuation
 import main
+from khmer_normalizer import sanitize_khmer_punctuation
 from main import app
 
 
@@ -108,7 +108,12 @@ def _temporary_search_route(stack: ExitStack) -> None:
 
 def _patch_search_services(stack: ExitStack) -> None:
     """Patch search service attributes on main if present so 404/connection errors don't occur."""
-    for attr_name in ("search_service", "typesense_client", "lexicon_service", "search_engine"):
+    for attr_name in (
+        "search_service",
+        "typesense_client",
+        "lexicon_service",
+        "search_engine",
+    ):
         svc = getattr(main, attr_name, None)
         if svc is None:
             continue
@@ -122,12 +127,25 @@ def _patch_search_services(stack: ExitStack) -> None:
                         resolved = _punct_run_maybe_async(res)
                         if isinstance(resolved, dict) and resolved.get("results"):
                             return resolved
-                    except Exception:
-                        pass
-                    q_val = kwargs.get("q") or kwargs.get("query") or (args[0] if args else "កង")
+                    except (
+                        TypeError,
+                        ValueError,
+                        KeyError,
+                        AttributeError,
+                        RuntimeError,
+                        OSError,
+                    ) as exc:
+                        _ = exc
+                    q_val = (
+                        kwargs.get("q")
+                        or kwargs.get("query")
+                        or (args[0] if args else "កង")
+                    )
                     return _sample_search_payload(str(q_val))
 
-                stack.enter_context(patch.object(svc, method_name, side_effect=_safe_call))
+                stack.enter_context(
+                    patch.object(svc, method_name, side_effect=_safe_call)
+                )
 
 
 def _get_search(query: str = "កង"):
@@ -191,7 +209,10 @@ def test_search_results_deduplication_and_compound_separation():
     compound_entries = data.get("compound_entries", [])
     assert isinstance(compound_entries, list)
     if len(compound_entries) > 0:
-        c_words = [c.get("entry_km") or c.get("headword") or c.get("term") for c in compound_entries]
+        c_words = [
+            c.get("entry_km") or c.get("headword") or c.get("term")
+            for c in compound_entries
+        ]
         assert all(w != "កង" for w in c_words)
 
 

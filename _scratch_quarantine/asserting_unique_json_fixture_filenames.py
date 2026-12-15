@@ -3,8 +3,6 @@ from __future__ import annotations
 from collections import defaultdict
 from pathlib import Path
 
-import pytest
-
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 

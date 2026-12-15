@@ -1,5 +1,3 @@
-from . import events
-from . import etymology
-from . import cognates
-from . import search
-from . import admin
+from . import admin, cognates, etymology, events, search
+
+__all__ = ["admin", "cognates", "etymology", "events", "search"]

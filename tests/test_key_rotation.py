@@ -6,8 +6,9 @@ Unit tests for GeminiKeyRotator (services/llm_client.py).
 All tests mock the google.genai SDK — no real API calls are made.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import MagicMock, patch, call
 
 from services.llm_client import GeminiKeyRotator, _load_keys
 
@@ -210,9 +211,11 @@ class TestGenerateContentKeyRotation:
             "k2": self._make_mock_client([err2]),
         }
 
-        with patch.object(rotator, "_get_client", side_effect=lambda k: clients[k]):
-            with pytest.raises(Exception, match="k2 exhausted"):
-                rotator.generate_content(model="gemini-2.5-flash", contents="hi")
+        with (
+            patch.object(rotator, "_get_client", side_effect=lambda k: clients[k]),
+            pytest.raises(Exception, match="k2 exhausted"),
+        ):
+            rotator.generate_content(model="gemini-2.5-flash", contents="hi")
 
     def test_non_rate_limit_error_is_raised_immediately_without_rotation(self):
         """A non-429 error must surface immediately and not trigger rotation."""
@@ -220,9 +223,11 @@ class TestGenerateContentKeyRotation:
         bad_err = _make_generic_error("Internal Server Error")
 
         client = self._make_mock_client([bad_err])
-        with patch.object(rotator, "_get_client", return_value=client):
-            with pytest.raises(Exception, match="Internal Server Error"):
-                rotator.generate_content(model="gemini-2.5-flash", contents="test")
+        with (
+            patch.object(rotator, "_get_client", return_value=client),
+            pytest.raises(Exception, match="Internal Server Error"),
+        ):
+            rotator.generate_content(model="gemini-2.5-flash", contents="test")
 
         # Index must not have advanced — no rotation for non-429 errors
         assert rotator._index == 0

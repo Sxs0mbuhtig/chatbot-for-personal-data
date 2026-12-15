@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -24,7 +25,11 @@ def _unwrap_payload(payload: Any) -> Any:
     """Unwrap envelope responses such as {'data': {...}} while remaining idempotent."""
     current = payload
     for _ in range(4):
-        if isinstance(current, dict) and "data" in current and isinstance(current["data"], dict):
+        if (
+            isinstance(current, dict)
+            and "data" in current
+            and isinstance(current["data"], dict)
+        ):
             current = current["data"]
         else:
             break
@@ -122,7 +127,12 @@ def test_translate_with_unmatched_register():
     response = client.get("/api/v1/translate?term=computer&target=km&register=monk")
     assert response.status_code == 404
     err_text = _extract_error_text(response.json()).lower()
-    assert "not found" in err_text or "unmatched" in err_text or "register" in err_text or "404" in err_text
+    assert (
+        "not found" in err_text
+        or "unmatched" in err_text
+        or "register" in err_text
+        or "404" in err_text
+    )
 
 
 def test_translate_with_invalid_register_enum():

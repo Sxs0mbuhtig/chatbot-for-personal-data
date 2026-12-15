@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from tests.route_discovery_helpers import _find_registered_dictionary_post_path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from tests.route_discovery_helpers import _find_registered_dictionary_post_path
 
 DICTIONARY_POST_PATHS: tuple[str, ...] = ("/api/v1/dictionary", "/dictionary")
 
@@ -49,6 +50,7 @@ INVALID_POST_PAYLOADS: list[tuple[str, dict[str, Any]]] = [
         {},
     ),
 ]
+
 
 @pytest.mark.parametrize(
     ("case_label", "bad_payload"),

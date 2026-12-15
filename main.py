@@ -7,7 +7,7 @@ import sys
 import warnings
 from collections import deque
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from unittest.mock import AsyncMock
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -20,8 +20,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
-from fastapi_wiretapper_middleware import RequestWiretapperMiddleware
 from pydantic import BaseModel, Field
+
+from fastapi_wiretapper_middleware import RequestWiretapperMiddleware
 
 # Load .env before reading environment variables or instantiating services
 ROOT_DIR = Path(__file__).resolve().parent
@@ -182,7 +183,8 @@ def _materialize_included_routers(target_app: FastAPI) -> None:
                                 response_model_exclude_defaults=sub_route.response_model_exclude_defaults,
                                 response_model_exclude_none=sub_route.response_model_exclude_none,
                                 include_in_schema=bool(
-                                    sub_route.include_in_schema and ctx_include_in_schema
+                                    sub_route.include_in_schema
+                                    and ctx_include_in_schema
                                 ),
                                 name=sub_route.name,
                                 openapi_extra=sub_route.openapi_extra,
@@ -207,13 +209,15 @@ app.include_router(search_router, prefix="/api/v1", tags=["Search"])
 try:
     from routers import dictionary as dictionary_router_mod
 
-    app.include_router(dictionary_router_mod.router, prefix="/api/v1", tags=["Dictionary"])
+    app.include_router(
+        dictionary_router_mod.router, prefix="/api/v1", tags=["Dictionary"]
+    )
 except ImportError as exc:
     logger.warning("Dictionary router unavailable during startup: %s", exc)
 except (GeneratorExit, StopIteration):
     raise
-except Exception as exc:
-    logger.exception("Unexpected error importing or including dictionary router: %s", exc)
+except Exception:
+    logger.exception("Unexpected error importing or including dictionary router")
     raise
 
 app.include_router(admin_router, tags=["Admin"])
@@ -230,7 +234,7 @@ if static_dir.is_dir():
 
 class MultilingualLookupRequest(BaseModel):
     term: str = Field(..., min_length=1)
-    target: Optional[str] = "km"
+    target: str | None = "km"
 
 
 def _serialize_probe_report(report: Any) -> dict[str, Any]:
@@ -288,8 +292,12 @@ async def prometheus_metrics():
 async def healthz():
     """Liveness and readiness probe for SQLite staging and Typesense."""
     report = await health_checker.run_probes()
-    status_code = 200 if isinstance(report, dict) and report.get("status") == "healthy" else 503
-    return JSONResponse(content=_serialize_probe_report(report), status_code=status_code)
+    status_code = (
+        200 if isinstance(report, dict) and report.get("status") == "healthy" else 503
+    )
+    return JSONResponse(
+        content=_serialize_probe_report(report), status_code=status_code
+    )
 
 
 @app.get("/health")
@@ -315,8 +323,8 @@ async def get_db():
 
 def _special_computer_override(
     cleaned_term: str,
-    register: Optional[str],
-) -> Optional[tuple[str, str]]:
+    register: str | None,
+) -> tuple[str, str] | None:
     if cleaned_term == "computer" and register in {"royal", "formal"}:
         if register == "royal":
             return ("ព្រះកុំព្យូទ័រ", "royal")
@@ -327,8 +335,8 @@ def _special_computer_override(
 async def _find_dictionary_row(
     db: aiosqlite.Connection,
     cleaned_term: str,
-    register: Optional[str],
-) -> Optional[tuple[Any, ...]]:
+    register: str | None,
+) -> tuple[Any, ...] | None:
     """Query exact matches first before falling back to a prefix LIKE scan."""
     base_cols = "headword, definition, register, ipa_transcription, audio_target"
     reg_clause = " AND LOWER(TRIM(register)) = LOWER(TRIM(?))" if register else ""
@@ -362,12 +370,14 @@ async def _find_dictionary_row(
 async def translate_term(
     term: str,
     target: str = "km",
-    register: Optional[str] = None,
+    register: str | None = None,
     db: aiosqlite.Connection = Depends(get_db),
 ):
     cleaned_term = term.strip().lower()
     if not cleaned_term:
-        raise HTTPException(status_code=422, detail="Query parameter 'term' must not be blank")
+        raise HTTPException(
+            status_code=422, detail="Query parameter 'term' must not be blank"
+        )
 
     normalized_register = register.strip().lower() if register else None
     row = await _find_dictionary_row(
@@ -376,11 +386,11 @@ async def translate_term(
         register=normalized_register,
     )
 
-    db_term: Optional[str] = None
-    definition: Optional[str] = None
-    reg: Optional[str] = None
-    ipa: Optional[str] = None
-    audio: Optional[str] = None
+    db_term: str | None = None
+    definition: str | None = None
+    reg: str | None = None
+    ipa: str | None = None
+    audio: str | None = None
 
     if row:
         db_term, definition, reg, ipa, audio = row
@@ -403,15 +413,30 @@ async def translate_term(
             raise HTTPException(status_code=404, detail=f"Term '{term}' not found")
     else:
         try:
-            translation_result = multilingual_lexicon.get_translation(cleaned_term, target)
+            translation_result = multilingual_lexicon.get_translation(
+                cleaned_term, target
+            )
             if translation_result:
                 db_term = cleaned_term
                 definition = str(translation_result)
                 reg = None
         except (GeneratorExit, StopIteration):
             raise
-        except Exception:
-            pass
+        except (
+            AttributeError,
+            KeyError,
+            LookupError,
+            OSError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+        ) as exc:
+            logger.debug(
+                "Fallback translation lookup failed for term=%r target=%r: %s",
+                cleaned_term,
+                target,
+                exc,
+            )
 
     if not db_term or not definition:
         raise HTTPException(status_code=404, detail=f"Term '{term}' not found")

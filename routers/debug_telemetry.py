@@ -7,8 +7,9 @@ import os
 import re
 import sys
 import tempfile
+from contextlib import suppress
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -20,12 +21,12 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_EXPORT_DIR = ROOT_DIR / "logs" / "telemetry"
 
 # Fallback container when no app.state or main trace buffer is active
-CAPTURED_TRACE_LOGS: List[dict[str, Any]] = []
+CAPTURED_TRACE_LOGS: list[dict[str, Any]] = []
 
 _SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.json$")
 
 
-def _resolve_trace_buffer(request: Optional[Request] = None) -> List[dict[str, Any]]:
+def _resolve_trace_buffer(request: Request | None = None) -> list[dict[str, Any]]:
     """Resolve the active trace buffer across app.state, lifecycle/main modules, or fallback."""
     if request is not None:
         state_logs = getattr(request.app.state, "captured_trace_logs", None)
@@ -36,9 +37,10 @@ def _resolve_trace_buffer(request: Optional[Request] = None) -> List[dict[str, A
         mod = sys.modules.get(mod_name)
         if mod is not None:
             if mod_name == "main" and hasattr(mod, "app"):
-                state_logs = getattr(getattr(mod, "app").state, "captured_trace_logs", None)
+                state_logs = getattr(mod.app.state, "captured_trace_logs", None)
                 if isinstance(state_logs, list):
                     return state_logs
+
             mod_logs = getattr(mod, "CAPTURED_TRACE_LOGS", None)
             if isinstance(mod_logs, list) and mod_logs is not CAPTURED_TRACE_LOGS:
                 return mod_logs
@@ -47,6 +49,7 @@ def _resolve_trace_buffer(request: Optional[Request] = None) -> List[dict[str, A
 
 
 def _resolve_export_dir() -> Path:
+    """Resolve the target directory for exported telemetry JSON files."""
     env_dir = (os.getenv("TELEMETRY_EXPORT_DIR") or "").strip()
     if not env_dir:
         return DEFAULT_EXPORT_DIR
@@ -67,7 +70,8 @@ def _sanitize_export_filename(filename: str) -> str:
     return cleaned
 
 
-def _write_traces_atomic(target_path: Path, records: List[dict[str, Any]]) -> Path:
+def _write_traces_atomic(target_path: Path, records: list[dict[str, Any]]) -> Path:
+    """Atomically write trace records to disk using a temporary file and fsync + replace."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(records, indent=2, ensure_ascii=False, default=str)
 
@@ -83,19 +87,17 @@ def _write_traces_atomic(target_path: Path, records: List[dict[str, Any]]) -> Pa
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, target_path)
-    except Exception:
+    except (OSError, TypeError, ValueError):
         if tmp_path.exists():
-            try:
+            with suppress(OSError):
                 tmp_path.unlink()
-            except OSError:
-                pass
         raise
     return target_path
 
 
 async def export_traces_to_disk(
     filename: str = "runtime_trace_logs.json",
-    request: Optional[Request] = None,
+    request: Request | None = None,
 ) -> dict[str, Any]:
     """Atomically dump captured runtime trace logs to a JSON file inside the telemetry directory."""
     safe_name = _sanitize_export_filename(filename)
@@ -103,7 +105,9 @@ async def export_traces_to_disk(
     output_path = (export_dir / safe_name).resolve()
 
     if export_dir not in output_path.parents:
-        raise HTTPException(status_code=400, detail="Export path escapes telemetry directory")
+        raise HTTPException(
+            status_code=400, detail="Export path escapes telemetry directory"
+        )
 
     records = list(_resolve_trace_buffer(request))
     try:
@@ -115,9 +119,11 @@ async def export_traces_to_disk(
         }
     except HTTPException:
         raise
-    except Exception as exc:
-        logger.error("Failed to export traces to %s: %s", output_path, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to export traces: {exc}") from exc
+    except (OSError, RuntimeError, TypeError, ValueError) as exc:
+        logger.exception("Failed to export traces to %s", output_path)
+        raise HTTPException(
+            status_code=500, detail=f"Failed to export traces: {exc}"
+        ) from exc
 
 
 @router.post("/export-traces")
@@ -136,7 +142,8 @@ async def list_traces(
 ) -> dict[str, Any]:
     """Return recent captured trace records without mutating or writing to disk."""
     records = _resolve_trace_buffer(request)
-    sliced = records[-limit:]
+    effective_limit = max(1, min(limit, 1000))
+    sliced = records[-effective_limit:]
     return {
         "status": "ok",
         "total_records": len(records),

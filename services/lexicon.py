@@ -2,15 +2,14 @@ try:
     from services.llm_client import generate_embedding as _canon_generate_embedding
 except ImportError:
     _canon_generate_embedding = None
-import os
-import re
-import math
 import hashlib
-from typing import List, Dict, Any, Optional
+import math
+import re
+
 import typesense
+
 from app.config import settings
 from utils.formatting import format_document
-from services.llm_client import gemini_rotator
 
 COLLECTION_NAME = settings.TYPESENSE_COLLECTION
 
@@ -31,7 +30,7 @@ ts_client = typesense.Client(
 KHMER_DEPENDENT_VOWELS = re.compile(r"^[\u17c6-\u17d3\u17b6-\u17c5]")
 
 
-def _sha256_embedding(text: str, dimensions: int = 384) -> List[float]:
+def _sha256_embedding(text: str, dimensions: int = 384) -> list[float]:
     """
     Deterministic 384-dimensional dense vector embedding from text.
     Uses SHA-256 seed + character n-grams normalized to unit length.
@@ -58,7 +57,7 @@ def generate_embedding(*args, **kwargs):
     return _canon_generate_embedding(*args, **kwargs)
 
 
-def fetch_word(headword: str) -> Optional[dict]:
+def fetch_word(headword: str) -> dict | None:
     try:
         res = ts_client.collections[COLLECTION_NAME].documents.search(
             {
@@ -70,12 +69,12 @@ def fetch_word(headword: str) -> Optional[dict]:
         )
         if res.get("found", 0) > 0:
             return res["hits"][0]["document"]
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as e:
         print(f"[Typesense Notice] fetch_word notice for '{headword}': {e}")
     return None
 
 
-def vector_search(query: str, limit: int = 10) -> List[dict]:
+def vector_search(query: str, limit: int = 10) -> list[dict]:
     """
     Tier 3: Dense Vector Similarity Search against Typesense collection.
     """
@@ -93,12 +92,12 @@ def vector_search(query: str, limit: int = 10) -> List[dict]:
         )
         raw_hits = response.get("hits", [])
         return [h.get("document", {}) for h in raw_hits if h.get("document")]
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as e:
         print(f"[Vector Search Notice] for '{query}': {e}")
         return []
 
 
-def decompose_compound(query: str) -> Optional[dict]:
+def decompose_compound(query: str) -> dict | None:
     prefixes = {
         "ក": "Neck / Narrow Connector",
         "ដើម": "Base / Origin / Trunk",

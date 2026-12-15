@@ -1,13 +1,16 @@
 from __future__ import annotations
-from extract_reason_enums_by_outcome import load_openapi_document as _canon_load_openapi_document, _resolve_ref as _canon__resolve_ref, extract_reason_enums_by_outcome as _canon_extract_reason_enums_by_outcome, reasons_by_outcome as _canon_reasons_by_outcome
-from extract_reason_enums_by_outcome import load_openapi_document as _canon_load_openapi_document, _resolve_ref as _canon__resolve_ref, extract_reason_enums_by_outcome as _canon_extract_reason_enums_by_outcome
 
-import json
-from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
+
+from extract_reason_enums_by_outcome import _resolve_ref as _canon__resolve_ref
+from extract_reason_enums_by_outcome import (
+    load_openapi_document as _canon_load_openapi_document,
+)
+from extract_reason_enums_by_outcome import (
+    reasons_by_outcome as _canon_reasons_by_outcome,
+)
 
 
 def load_openapi_document(*args, **kwargs):
@@ -16,8 +19,6 @@ def load_openapi_document(*args, **kwargs):
 
 def _resolve_ref(*args, **kwargs):
     return _canon__resolve_ref(*args, **kwargs)
-
-
 
 
 def assert_reason_in_outcome_enum(

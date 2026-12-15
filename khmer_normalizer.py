@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import re
 from urllib.parse import unquote
+
 import unicodedata2 as unicodedata
 
 # Khmer Unicode Code Point Sets
-KHMER_BASE_CONSONANTS = set(chr(c) for c in range(0x1780, 0x17B4))
+KHMER_BASE_CONSONANTS = {chr(c) for c in range(0x1780, 0x17B4)}
 KHMER_CONSONANT_SHIFTERS = {"\u17c9", "\u17ca"}  # ត្រីសព្ទ (U+17C9), មូសិកទន្ត (U+17CA)
-KHMER_DEPENDENT_VOWELS = set(chr(c) for c in range(0x17B6, 0x17C6))
-KHMER_DIACRITICS = set(chr(c) for c in range(0x17C6, 0x17D4)) - KHMER_CONSONANT_SHIFTERS
+KHMER_DEPENDENT_VOWELS = {chr(c) for c in range(0x17B6, 0x17C6)}
+KHMER_DIACRITICS = {chr(c) for c in range(0x17C6, 0x17D4)} - KHMER_CONSONANT_SHIFTERS
 KHMER_LEK_TO = "\u17d7"  # ៗ (U+17D7)
 KHMER_KHAN = "\u17d4"  # ។ (U+17D4 Khmer Sign Khan)
 
@@ -64,7 +65,7 @@ def _safe_unquote(text: str) -> str:
         return text
     try:
         return unquote(text)
-    except Exception:
+    except (TypeError, ValueError, UnicodeDecodeError):
         return text
 
 
@@ -77,9 +78,7 @@ def has_unsafe_injection(text: str) -> bool:
         return True
     if _SCRIPT_TAG_PATTERN.search(decoded) or _HTML_TAG_PATTERN.search(decoded):
         return True
-    if _SQL_INJECTION_PATTERN.search(decoded):
-        return True
-    return False
+    return bool(_SQL_INJECTION_PATTERN.search(decoded))
 
 
 def sanitize_unsafe_input(text: str) -> str:
@@ -250,7 +249,7 @@ def extract_echo_roots(text: str) -> list[str]:
         return []
 
     clean = clean_khmer_text(text)
-    root_text = re.sub(rf"[\s\u17d4\u17d7]+$", "", clean).strip()
+    root_text = re.sub(r"[\s\u17d4\u17d7]+$", "", clean).strip()
     if not root_text:
         return []
 

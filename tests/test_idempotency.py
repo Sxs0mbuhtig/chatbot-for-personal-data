@@ -1,9 +1,12 @@
+import os
+
 import pytest
 import pytest_asyncio
-import os
+
 from app.corpus.idempotency import IngestionLedger
 
 TEST_DB = "test_idempotency.db"
+
 
 @pytest_asyncio.fixture
 async def setup_and_teardown_db():

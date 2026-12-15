@@ -2,9 +2,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
-
-import pytest
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 COGNATE_CONTAINER_KEYS: tuple[str, str] = ("cognates", "regional_cognates")

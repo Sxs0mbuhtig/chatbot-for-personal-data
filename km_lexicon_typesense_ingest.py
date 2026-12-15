@@ -1,5 +1,6 @@
 # km_lexicon_typesense_ingest.py
 import json
+
 import requests
 
 # Local HAProxy Gateway & Typesense Configuration

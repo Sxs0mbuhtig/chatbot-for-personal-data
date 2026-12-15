@@ -1,8 +1,9 @@
-from khmer_normalizer import normalize_khmer as _canon_normalize_khmer
 import json
-import unicodedata
 from collections import Counter
-from rapidfuzz import process, fuzz
+
+from rapidfuzz import fuzz, process
+
+from khmer_normalizer import normalize_khmer as _canon_normalize_khmer
 
 UNMATCHED_FILE = "./unmatched_queries.jsonl"
 VALID_WORDS_FILE = "./valid_words.json"  # List or array of valid dictionary words
@@ -51,7 +52,7 @@ def main():
     print("Generating matches...")
     suggestions_db = {}
 
-    for typo in frequent_typos:
+    for typo, count in frequent_typos.items():
         # RapidFuzz extract One returns best match: (matched_string, score, index)
         match = process.extractOne(
             typo, valid_words, scorer=fuzz.ratio, score_cutoff=SIMILARITY_THRESHOLD
@@ -62,7 +63,7 @@ def main():
             suggestions_db[typo] = {
                 "suggestion": best_match,
                 "confidence": round(score, 2),
-                "occurrences": frequent_typos[typo],
+                "occurrences": count,
             }
 
     # 4. Save suggestion mapping

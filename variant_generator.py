@@ -3,7 +3,7 @@ import unicodedata
 
 MAX_VARIANTS_PER_QUERY = 10
 SHIFTER_MUUSIKATOAN = "\u17ca"  # ៊
-SHIFTER_TRIISAP = "\u17c9"       # ៉
+SHIFTER_TRIISAP = "\u17c9"  # ៉
 
 _FIXED_PHRASE_VARIANTS: dict[str, list[str]] = {
     "រឭក": ["រលឹក", "រំលឹក"],

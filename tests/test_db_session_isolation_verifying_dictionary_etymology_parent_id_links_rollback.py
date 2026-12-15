@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
 from conftest import (
     close_staged_session,
     ensure_lexicon_schema,
     ensure_writable_session,
     extract_sqlite_db_file,
 )
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 
 def _resolve_parent_link_column(session: Session) -> str:

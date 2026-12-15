@@ -101,9 +101,9 @@ text = re.sub(r"\s+", " ", text).strip()
 
 ```python
 CHAR_REPLACEMENTS = {
-    'ន': 'ណ',  # Dental / Retroflex nasal swap (e.g., ចំនង់ -> ចំណង់)
-    'ដ': 'ត',  # Retroflex / Dental stop swap (e.g., ដំរង់ -> តម្រង់)
-    'ឡ': 'ល',  # Liquid consonant swap
+    "ន": "ណ",  # Dental / Retroflex nasal swap (e.g., ចំនង់ -> ចំណង់)
+    "ដ": "ត",  # Retroflex / Dental stop swap (e.g., ដំរង់ -> តម្រង់)
+    "ឡ": "ល",  # Liquid consonant swap
 }
 ```
 

@@ -3,11 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from conftest import assert_non_empty_string_outcome
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-
-from conftest import assert_non_empty_string_outcome
 
 
 @pytest.mark.parametrize(

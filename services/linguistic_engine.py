@@ -1,8 +1,8 @@
 import re
-from typing import Optional, Dict, Any, List
+from typing import Any
 
 # Static Domain Knowledge Reference Data
-MILITARY_STRUCTURE_CONTEXT: Dict[str, Dict[str, Any]] = {
+MILITARY_STRUCTURE_CONTEXT: dict[str, dict[str, Any]] = {
     "កងពល": {
         "title": "រចនាសម្ព័ន្ធកងយោធពលខេមរភូមិន្ទ (Military Structure)",
         "explanation": "១ កងពលធំ (Division) ឬ កងពលតូច (Brigade) មានចំនួនកម្លាំងទ័ពខុសៗគ្នាទៅតាមប្រភេទកងទ័ព៖",
@@ -22,7 +22,7 @@ def generate_ipa_phonetics(term: str) -> str:
     if not term:
         return ""
 
-    ipa_dictionary: Dict[str, str] = {
+    ipa_dictionary: dict[str, str] = {
         "និស្ស័យ": "nəjsaj",
         "ធម្មំ": "tʰəm-məŋ",
         "អចិន្ត្រយ័": "ʔaʔ-cən-traj",
@@ -46,7 +46,7 @@ def generate_ipa_phonetics(term: str) -> str:
 
 def parse_khmer_linguistics(
     term: str, definition_raw: str = "", is_official: bool = True
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Parses morphological features, root morphemes, and phonetics from Khmer input."""
     if not term:
         return {}
@@ -92,8 +92,8 @@ def parse_khmer_linguistics(
 
 
 def enrich_linguistic_context(
-    query_str: str, compounds: List[Dict[str, Any]]
-) -> Optional[Dict[str, Any]]:
+    query_str: str, compounds: list[dict[str, Any]]
+) -> dict[str, Any] | None:
     """Injects domain-specific contextual knowledge cards when relevant keywords are present."""
     if query_str in MILITARY_STRUCTURE_CONTEXT:
         return MILITARY_STRUCTURE_CONTEXT[query_str]

@@ -4,14 +4,13 @@ import re
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
 from conftest import (
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,
 )
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 DICTIONARY_ENTRY_PATHS: tuple[str, ...] = (
     "/api/v1/dictionary/computer",
@@ -39,7 +38,7 @@ def _collect_get_paths(obj: Any, prefix: str = "") -> set[str]:
     if hasattr(obj, "app") and hasattr(obj, "path") and not hasattr(obj, "methods"):
         mount_path = (getattr(obj, "path", "") or "").rstrip("/")
         combined_prefix = f"{clean_prefix}{mount_path}" if mount_path else clean_prefix
-        paths.update(_collect_get_paths(getattr(obj, "app"), combined_prefix))
+        paths.update(_collect_get_paths(obj.app, combined_prefix))
         return paths
 
     routes = getattr(obj, "routes", None)
@@ -53,8 +52,14 @@ def _collect_get_paths(obj: Any, prefix: str = "") -> set[str]:
     route_path = getattr(obj, "path", None)
     methods = getattr(obj, "methods", None) or ()
     if isinstance(route_path, str) and "GET" in {str(m).upper() for m in methods}:
-        normalized_route_path = route_path if route_path.startswith("/") else f"/{route_path}"
-        full_path = f"{clean_prefix}{normalized_route_path}" if clean_prefix else normalized_route_path
+        normalized_route_path = (
+            route_path if route_path.startswith("/") else f"/{route_path}"
+        )
+        full_path = (
+            f"{clean_prefix}{normalized_route_path}"
+            if clean_prefix
+            else normalized_route_path
+        )
         paths.add(full_path)
 
     return paths
@@ -67,15 +72,19 @@ def _collect_openapi_get_paths(app: Any) -> set[str]:
         return paths
     try:
         schema = app.openapi()
-    except Exception:
+    except (RuntimeError, ValueError, TypeError, AttributeError) as exc:
+        _ = exc
         return paths
     raw_paths = schema.get("paths") if isinstance(schema, dict) else None
     if not isinstance(raw_paths, dict):
         return paths
     for path_key, methods_map in raw_paths.items():
-        if isinstance(path_key, str) and isinstance(methods_map, dict):
-            if any(str(m).lower() == "get" for m in methods_map.keys()):
-                paths.add(path_key if path_key.startswith("/") else f"/{path_key}")
+        if (
+            isinstance(path_key, str)
+            and isinstance(methods_map, dict)
+            and any(str(m).lower() == "get" for m in methods_map)
+        ):
+            paths.add(path_key if path_key.startswith("/") else f"/{path_key}")
     return paths
 
 
@@ -84,7 +93,9 @@ def _substitute_path_params(route_template: str, term: str = "computer") -> str:
     return re.sub(r"\{[^/}]+\}", term, route_template)
 
 
-def _route_template_matches_concrete_path(route_template: str, concrete_path: str) -> bool:
+def _route_template_matches_concrete_path(
+    route_template: str, concrete_path: str
+) -> bool:
     """Return True if a FastAPI route template matches concrete_path."""
     if "{" not in route_template:
         return route_template == concrete_path
@@ -92,10 +103,14 @@ def _route_template_matches_concrete_path(route_template: str, concrete_path: st
     return re.match(pattern, concrete_path) is not None
 
 
-def _find_registered_dictionary_entry_path(client: TestClient) -> tuple[str | None, list[str]]:
+def _find_registered_dictionary_entry_path(
+    client: TestClient,
+) -> tuple[str | None, list[str]]:
     """Return a concrete GET route for the seeded dictionary entry if mounted."""
     app = getattr(client, "app", None)
-    registered_get_paths = sorted(_collect_get_paths(app) | _collect_openapi_get_paths(app))
+    registered_get_paths = sorted(
+        _collect_get_paths(app) | _collect_openapi_get_paths(app)
+    )
 
     for candidate in DICTIONARY_ENTRY_PATHS:
         if candidate in registered_get_paths:
@@ -108,7 +123,8 @@ def _find_registered_dictionary_entry_path(client: TestClient) -> tuple[str | No
 
     for path in registered_get_paths:
         if "dictionary" in path and any(
-            token in path for token in ("computer", "entry", "{term}", "{headword}", "{word}")
+            token in path
+            for token in ("computer", "entry", "{term}", "{headword}", "{word}")
         ):
             return _substitute_path_params(path, "computer"), registered_get_paths
 

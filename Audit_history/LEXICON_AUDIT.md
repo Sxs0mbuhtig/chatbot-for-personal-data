@@ -73,7 +73,9 @@ def extract_echo_roots(text: str) -> list[str]:
 # Rename field or alias to prevent shadowing Pydantic internal attribute
 class LinguisticContext(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
-    register: str = Field(..., alias="register", description="Linguistic register category")
+    register: str = Field(
+        ..., alias="register", description="Linguistic register category"
+    )
 ```
 
 ### Patch 3: `routers/search.py` (Integrating Expressive Engine & Telemetry Queue)
@@ -88,7 +90,7 @@ if not is_official:
     batch_evaluator.queue_unmatched_query(
         raw_query=query_str,
         normalized_root=digestion.normalized_root,
-        detected_register=digestion.register_analysis.primary_register
+        detected_register=digestion.register_analysis.primary_register,
     )
 ```
 

@@ -1,7 +1,7 @@
 import json
 import logging
-import urllib.request
 import urllib.error
+import urllib.request
 
 # System Endpoints
 HAPROXY_ENDPOINT = "http://127.0.0.1:11435/api/generate"
@@ -11,6 +11,7 @@ TYPESENSE_API_KEY = "xyz"
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
+logger = logging.getLogger(__name__)
 
 PROMPT_TEMPLATE = """[RULE SET: Hard Sub-1% Cloud Token Budget active.]
 Parse and enrich the raw Khmer lexicographical entry below according to the km_lexicon audit specifications.
@@ -50,7 +51,7 @@ def query_local_mcp_pool(
     )
 
     try:
-        logging.info(
+        logger.info(
             f"Offloading processing to Local MCP Pool target model: {model_target}"
         )
         with urllib.request.urlopen(req) as response:
@@ -58,17 +59,17 @@ def query_local_mcp_pool(
             parsed_response = res_data.get("response", "{}")
             return json.loads(parsed_response)
     except urllib.error.URLError as e:
-        logging.error(f"Failed to connect to local HAProxy pool: {e}")
+        logger.error(f"Failed to connect to local HAProxy pool: {e}")
         return {}
     except json.JSONDecodeError as e:
-        logging.error(f"Failed to parse LLM response JSON: {e}")
+        logger.error(f"Failed to parse LLM response JSON: {e}")
         return {}
 
 
 def ingest_to_typesense(enriched_doc: dict) -> bool:
     """Ingests the enriched document into Typesense database."""
     if not enriched_doc:
-        logging.warning("Skipping empty document ingestion.")
+        logger.warning("Skipping empty document ingestion.")
         return False
 
     req = urllib.request.Request(
@@ -83,19 +84,19 @@ def ingest_to_typesense(enriched_doc: dict) -> bool:
 
     try:
         with urllib.request.urlopen(req) as response:
-            logging.info(
+            logger.info(
                 f"Successfully indexed document to Typesense. Status: {response.status}"
             )
             return True
     except urllib.error.URLError as e:
-        logging.error(f"Typesense indexing failed: {e}")
+        logger.error(f"Typesense indexing failed: {e}")
         return False
 
 
 def process_batch(entries: list):
     """Batch loop processor for staged lexicon definitions."""
     for raw_entry in entries:
-        logging.info(f"Processing Lemma: {raw_entry.get('canonical_form', 'Unknown')}")
+        logger.info(f"Processing Lemma: {raw_entry.get('canonical_form', 'Unknown')}")
         enriched_data = query_local_mcp_pool(raw_entry)
         ingest_to_typesense(enriched_data)
 

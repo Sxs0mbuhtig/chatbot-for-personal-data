@@ -4,12 +4,12 @@ import time
 from typing import Any
 
 import pytest
+from conftest import close_staged_session, ensure_writable_session
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from conftest import close_staged_session, ensure_writable_session
 from tests.route_discovery_helpers import _find_registered_dictionary_post_path
 
 DICTIONARY_POST_PATHS: tuple[str, ...] = ("/api/v1/dictionary", "/dictionary")
@@ -83,8 +83,8 @@ def _cleanup_probe_rows(db_session: Session, headword: str, norm_headword: str) 
         except OperationalError:
             try:
                 db_session.rollback()
-            except Exception:
-                pass
+            except (RuntimeError, ValueError, OSError) as exc:
+                _ = exc
             if attempt < 5:
                 time.sleep(0.05 * (attempt + 1))
 
@@ -136,7 +136,9 @@ def test_whitespace_padded_and_case_variant_headwords_are_rejected(
         )
 
         before_count = active_session.execute(
-            text("SELECT COUNT(*) FROM dictionary WHERE norm_headword = :norm_headword"),
+            text(
+                "SELECT COUNT(*) FROM dictionary WHERE norm_headword = :norm_headword"
+            ),
             {"norm_headword": norm_headword},
         ).scalar_one()
         assert before_count == 1
@@ -157,7 +159,9 @@ def test_whitespace_padded_and_case_variant_headwords_are_rejected(
         )
 
         after_count = active_session.execute(
-            text("SELECT COUNT(*) FROM dictionary WHERE norm_headword = :norm_headword"),
+            text(
+                "SELECT COUNT(*) FROM dictionary WHERE norm_headword = :norm_headword"
+            ),
             {"norm_headword": norm_headword},
         ).scalar_one()
         assert after_count == 1, (

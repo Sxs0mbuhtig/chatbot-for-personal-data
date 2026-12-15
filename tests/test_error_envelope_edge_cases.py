@@ -44,7 +44,9 @@ def _assert_envelope_error_shape(
     expected_reason: str | None = None,
 ) -> None:
     """Assert deterministic QueryResponseEnvelope structure and enum validity."""
-    assert isinstance(body, dict), f"Expected JSON object envelope, got {type(body).__name__}"
+    assert isinstance(body, dict), (
+        f"Expected JSON object envelope, got {type(body).__name__}"
+    )
     assert body.get("outcome") == expected_outcome
     assert body.get("data") is None
 
@@ -60,7 +62,9 @@ def _assert_envelope_error_shape(
         assert error["code"] == expected_reason
 
 
-def _internal_error_envelope_response(detail: str = "Internal server error") -> JSONResponse:
+def _internal_error_envelope_response(
+    detail: str = "Internal server error",
+) -> JSONResponse:
     """Build a canonical 500 QueryResponseEnvelope response."""
     return JSONResponse(
         status_code=500,
@@ -108,10 +112,14 @@ def _patch_wiretapper_for_500() -> list[Any]:
             return _guarded
 
         if hasattr(wt_cls, "dispatch"):
-            patches.append(patch.object(wt_cls, "dispatch", new=_wrap_callable(wt_cls.dispatch)))
+            patches.append(
+                patch.object(wt_cls, "dispatch", new=_wrap_callable(wt_cls.dispatch))
+            )
         if hasattr(wt_cls, "dispatch_func"):
             patches.append(
-                patch.object(wt_cls, "dispatch_func", new=_wrap_callable(wt_cls.dispatch_func))
+                patch.object(
+                    wt_cls, "dispatch_func", new=_wrap_callable(wt_cls.dispatch_func)
+                )
             )
     except ImportError:
         pass
@@ -127,10 +135,13 @@ def test_422_validation_errors_emit_standardized_envelope(client, openapi_contra
     resp_bad_path = client.get("/api/v1/etymology/lineage/not-an-int")
     assert resp_bad_path.status_code == 422
     body_path = resp_bad_path.json()
-    _assert_envelope_error_shape(body_path, expected_outcome=QueryOutcome.VALIDATION_ERROR.value)
+    _assert_envelope_error_shape(
+        body_path, expected_outcome=QueryOutcome.VALIDATION_ERROR.value
+    )
     assert (
         body_path["error"]["code"] in spec_enums
-        or body_path["error"]["code"] == LookupErrorReason.SCHEMA_VALIDATION_FAILED.value
+        or body_path["error"]["code"]
+        == LookupErrorReason.SCHEMA_VALIDATION_FAILED.value
     )
 
     # 2. Blank search query refused with 422 envelope
@@ -148,10 +159,14 @@ def test_422_validation_errors_emit_standardized_envelope(client, openapi_contra
     assert body_blank["error"]["code"] in allowed_refused
 
     # 3. Missing required fields on POST /api/v1/etymology/roots
-    resp_bad_root = client.post("/api/v1/etymology/roots", json={"lemma_original": "ធម៌"})
+    resp_bad_root = client.post(
+        "/api/v1/etymology/roots", json={"lemma_original": "ធម៌"}
+    )
     assert resp_bad_root.status_code == 422
     body_root = resp_bad_root.json()
-    _assert_envelope_error_shape(body_root, expected_outcome=QueryOutcome.VALIDATION_ERROR.value)
+    _assert_envelope_error_shape(
+        body_root, expected_outcome=QueryOutcome.VALIDATION_ERROR.value
+    )
 
 
 def test_404_not_found_emits_standardized_envelope(client, openapi_contract):
@@ -189,7 +204,9 @@ def test_500_unhandled_error_emits_standardized_envelope(openapi_contract):
     target_patches = [
         patch(
             "routers.admin.telemetry_manager.get_top_unresolved_queries",
-            new=AsyncMock(side_effect=RuntimeError("simulated telemetry backend failure")),
+            new=AsyncMock(
+                side_effect=RuntimeError("simulated telemetry backend failure")
+            ),
         )
     ]
     if hasattr(admin_router, "telemetry_manager") and hasattr(
@@ -199,7 +216,9 @@ def test_500_unhandled_error_emits_standardized_envelope(openapi_contract):
             patch.object(
                 admin_router.telemetry_manager,
                 "get_top_unresolved_queries",
-                new=AsyncMock(side_effect=RuntimeError("simulated telemetry backend failure")),
+                new=AsyncMock(
+                    side_effect=RuntimeError("simulated telemetry backend failure")
+                ),
             )
         )
 
@@ -239,9 +258,9 @@ def test_500_unhandled_error_emits_standardized_envelope(openapi_contract):
         expected_outcome=QueryOutcome.INTERNAL_ERROR.value,
         expected_reason=LookupErrorReason.UNEXPECTED_ERROR.value,
     )
-    allowed_internal = set(outcome_reasons.get(QueryOutcome.INTERNAL_ERROR.value, [])) | {
-        LookupErrorReason.UNEXPECTED_ERROR.value
-    }
+    allowed_internal = set(
+        outcome_reasons.get(QueryOutcome.INTERNAL_ERROR.value, [])
+    ) | {LookupErrorReason.UNEXPECTED_ERROR.value}
     assert body["error"]["code"] in allowed_internal
 
 

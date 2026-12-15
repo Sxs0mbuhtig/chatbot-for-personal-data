@@ -69,11 +69,13 @@ def _load_json_from_file(path: Path) -> dict[str, Any]:
         raise FileNotFoundError(f"OpenAPI spec file not found: {path}")
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError(f"Expected JSON object in {path}, got {type(data).__name__}")
+        raise TypeError(f"Expected JSON object in {path}, got {type(data).__name__}")
     return data
 
 
-def _load_json_from_git(git_ref: str, spec_rel_path: str, repo_root: Path) -> dict[str, Any]:
+def _load_json_from_git(
+    git_ref: str, spec_rel_path: str, repo_root: Path
+) -> dict[str, Any]:
     rev_spec = f"{git_ref}:{spec_rel_path}"
     proc = subprocess.run(
         ["git", "show", rev_spec],
@@ -88,7 +90,9 @@ def _load_json_from_git(git_ref: str, spec_rel_path: str, repo_root: Path) -> di
         )
     data = json.loads(proc.stdout)
     if not isinstance(data, dict):
-        raise ValueError(f"Expected JSON object from git '{rev_spec}', got {type(data).__name__}")
+        raise TypeError(
+            f"Expected JSON object from git '{rev_spec}', got {type(data).__name__}"
+        )
     return data
 
 
@@ -97,7 +101,7 @@ def _load_live_app_openapi() -> dict[str, Any]:
 
     spec = app.openapi()
     if not isinstance(spec, dict):
-        raise ValueError("FastAPI app.openapi() did not return a dict")
+        raise TypeError("FastAPI app.openapi() did not return a dict")
     return spec
 
 
@@ -259,7 +263,10 @@ def _compare_schema_node(
 
     # Request constraint tightening checks
     if direction == "request":
-        for bound_key, op_desc in (("minLength", "increased"), ("minimum", "increased")):
+        for bound_key, op_desc in (
+            ("minLength", "increased"),
+            ("minimum", "increased"),
+        ):
             b_val = base_res.get(bound_key)
             c_val = cand_res.get(bound_key)
             if isinstance(c_val, (int, float)) and (
@@ -272,7 +279,10 @@ def _compare_schema_node(
                         message=f"Constraint '{bound_key}' {op_desc} from {b_val!r} to {c_val!r}",
                     )
                 )
-        for bound_key, op_desc in (("maxLength", "decreased"), ("maximum", "decreased")):
+        for bound_key, op_desc in (
+            ("maxLength", "decreased"),
+            ("maximum", "decreased"),
+        ):
             b_val = base_res.get(bound_key)
             c_val = cand_res.get(bound_key)
             if isinstance(c_val, (int, float)) and (
@@ -333,18 +343,22 @@ def _compare_schema_node(
         )
 
     # Array items recursion
-    if "items" in base_res and "items" in cand_res:
-        if isinstance(base_res["items"], dict) and isinstance(cand_res["items"], dict):
-            _compare_schema_node(
-                base_res["items"],
-                cand_res["items"],
-                base_root,
-                cand_root,
-                location=f"{location}[]",
-                direction=direction,
-                findings=findings,
-                visited=visited,
-            )
+    if (
+        "items" in base_res
+        and "items" in cand_res
+        and isinstance(base_res["items"], dict)
+        and isinstance(cand_res["items"], dict)
+    ):
+        _compare_schema_node(
+            base_res["items"],
+            cand_res["items"],
+            base_root,
+            cand_root,
+            location=f"{location}[]",
+            direction=direction,
+            findings=findings,
+            visited=visited,
+        )
 
 
 def _index_parameters(
@@ -557,7 +571,9 @@ def detect_breaking_changes(
 
 
 def compute_findings_fingerprint(findings: list[BreakingChange]) -> str:
-    canonical = json.dumps([asdict(f) for f in findings], sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        [asdict(f) for f in findings], sort_keys=True, separators=(",", ":")
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
@@ -571,14 +587,21 @@ def check_acknowledgment(
     ack_manifest_path: Path | None,
 ) -> tuple[bool, str]:
     if allow_breaking_flag or _is_truthy(os.getenv("ALLOW_BREAKING_OPENAPI")):
-        return True, "Explicit override via --allow-breaking or ALLOW_BREAKING_OPENAPI=1"
+        return (
+            True,
+            "Explicit override via --allow-breaking or ALLOW_BREAKING_OPENAPI=1",
+        )
 
     if allow_major_bump:
         base_ver = baseline.get("info", {}).get("version")
         cand_ver = candidate.get("info", {}).get("version")
         base_major = _parse_semver_major(base_ver)
         cand_major = _parse_semver_major(cand_ver)
-        if base_major is not None and cand_major is not None and cand_major > base_major:
+        if (
+            base_major is not None
+            and cand_major is not None
+            and cand_major > base_major
+        ):
             return (
                 True,
                 f"Major API version bump detected ({base_ver} -> {cand_ver})",
@@ -587,8 +610,11 @@ def check_acknowledgment(
     if ack_manifest_path and ack_manifest_path.exists():
         try:
             manifest = json.loads(ack_manifest_path.read_text(encoding="utf-8"))
-        except Exception as exc:
-            return False, f"Failed to parse acknowledgment manifest {ack_manifest_path}: {exc}"
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            return (
+                False,
+                f"Failed to parse acknowledgment manifest {ack_manifest_path}: {exc}",
+            )
 
         fingerprint = compute_findings_fingerprint(findings)
         cand_ver = str(candidate.get("info", {}).get("version", ""))
@@ -602,7 +628,11 @@ def check_acknowledgment(
                         True,
                         f"Matched approved fingerprint '{fingerprint}' in {ack_manifest_path}",
                     )
-                if cand_ver and entry.get("version") == cand_ver and entry.get("allow_all_for_version") is True:
+                if (
+                    cand_ver
+                    and entry.get("version") == cand_ver
+                    and entry.get("allow_all_for_version") is True
+                ):
                     return (
                         True,
                         f"Matched version-level acknowledgment for '{cand_ver}' in {ack_manifest_path}",
@@ -677,7 +707,7 @@ def main(argv: list[str] | None = None) -> int:
             candidate = _load_json_from_file(args.candidate)
         else:
             candidate = _load_live_app_openapi()
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 

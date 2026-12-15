@@ -1,7 +1,8 @@
-import os
 import sqlite3
+
 import pytest
-from services.predictive_engine import KhmerPredictiveEngine, CandidateSuggestion
+
+from services.predictive_engine import KhmerPredictiveEngine
 
 
 @pytest.fixture

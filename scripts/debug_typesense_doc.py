@@ -1,4 +1,5 @@
 import os
+
 import typesense
 from dotenv import load_dotenv
 
@@ -31,7 +32,7 @@ def debug_document():
     for hit in hits:
         doc = hit.get("document", {})
         if doc.get("etym_transliterations"):
-            print(f"✅ Found document with etymology:")
+            print("✅ Found document with etymology:")
             print(f"  - ID: {doc.get('id')}")
             print(f"  - Headword: {doc.get('headword')}")
             print(f"  - Etym Transliterations: {doc.get('etym_transliterations')}")
@@ -43,7 +44,7 @@ def debug_document():
     try:
         doc_1 = client.collections[collection_name].documents["1"].retrieve()
         print(doc_1)
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as e:
         print(f"❌ Could not retrieve document ID '1': {e}")
 
 

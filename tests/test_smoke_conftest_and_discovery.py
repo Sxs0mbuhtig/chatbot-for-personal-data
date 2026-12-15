@@ -5,16 +5,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
 import conftest as km_conftest
+import pytest
 from conftest import (
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,
 )
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 
 def _project_root() -> Path:

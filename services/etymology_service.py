@@ -1,8 +1,9 @@
+from typing import Any
+
 import aiosqlite
-from typing import List, Dict, Any, Optional
 
 
-async def trace_etymology_lineage(db_path: str, target_id: int) -> List[Dict[str, Any]]:
+async def trace_etymology_lineage(db_path: str, target_id: int) -> list[dict[str, Any]]:
     query = """
     WITH RECURSIVE etymology_tree(depth, root_id, parent_lex_id, target_lex_id, relation) AS (
         SELECT
@@ -39,27 +40,29 @@ async def insert_etymological_root(
     lemma_original: str,
     transliteration: str,
     language_code: str,
-    gloss_definition: Optional[str] = None,
+    gloss_definition: str | None = None,
 ) -> int:
     query = """
     INSERT INTO etymological_roots (lemma_original, transliteration, language_code, gloss_definition)
     VALUES (?, ?, ?, ?)
     """
-    async with aiosqlite.connect(db_path) as db:
-        async with db.execute(
+    async with (
+        aiosqlite.connect(db_path) as db,
+        db.execute(
             query, (lemma_original, transliteration, language_code, gloss_definition)
-        ) as cursor:
-            await db.commit()
-            return cursor.lastrowid
+        ) as cursor,
+    ):
+        await db.commit()
+        return cursor.lastrowid
 
 
 async def insert_etymology_edge(
     db_path: str,
-    source_root_id: Optional[int],
-    source_lexicon_id: Optional[int],
+    source_root_id: int | None,
+    source_lexicon_id: int | None,
     target_lexicon_id: int,
     relation_type: str,
-    morphological_note: Optional[str] = None,
+    morphological_note: str | None = None,
     confidence_score: float = 1.0,
 ) -> int:
     if (source_root_id is not None and source_lexicon_id is not None) or (
@@ -76,8 +79,9 @@ async def insert_etymology_edge(
     )
     VALUES (?, ?, ?, ?, ?, ?)
     """
-    async with aiosqlite.connect(db_path) as db:
-        async with db.execute(
+    async with (
+        aiosqlite.connect(db_path) as db,
+        db.execute(
             query,
             (
                 source_root_id,
@@ -87,6 +91,7 @@ async def insert_etymology_edge(
                 morphological_note,
                 confidence_score,
             ),
-        ) as cursor:
-            await db.commit()
-            return cursor.lastrowid
+        ) as cursor,
+    ):
+        await db.commit()
+        return cursor.lastrowid

@@ -12,7 +12,11 @@ def _unwrap_payload(payload: Any) -> Any:
     """Unwrap envelope responses such as {'data': {...}} while remaining idempotent."""
     current = payload
     for _ in range(4):
-        if isinstance(current, dict) and "data" in current and isinstance(current["data"], dict):
+        if (
+            isinstance(current, dict)
+            and "data" in current
+            and isinstance(current["data"], dict)
+        ):
             current = current["data"]
         else:
             break
@@ -69,26 +73,23 @@ def test_webhook_trigger_success(client):
         data = _unwrap_payload(raw)
         assert isinstance(data, dict)
 
-        status_val = (
-            data.get("status")
-            or raw.get("status")
-            or raw.get("outcome")
-        )
+        status_val = data.get("status") or raw.get("status") or raw.get("outcome")
         assert status_val in ("success", "permitted", "ok", "accepted")
 
-        message_val = (
-            data.get("message")
-            or raw.get("message")
-            or str(raw)
-        )
+        message_val = data.get("message") or raw.get("message") or str(raw)
         assert "Staging batch file arrival" in str(message_val)
 
-        mock_daemon.trigger_wake.assert_awaited_once_with(reason="Staging batch file arrival")
+        mock_daemon.trigger_wake.assert_awaited_once_with(
+            reason="Staging batch file arrival"
+        )
 
 
 def test_webhook_trigger_daemon_unavailable(client):
     """Verify that the endpoint returns a 503 error if the daemon instance is not initialized."""
-    with patch.object(events, "daemon_instance", None), patch.object(events, "daemon_task", None):
+    with (
+        patch.object(events, "daemon_instance", None),
+        patch.object(events, "daemon_task", None),
+    ):
         payload = {"reason": "Test trigger"}
         response = client.post("/api/v1/events/trigger", json=payload)
 

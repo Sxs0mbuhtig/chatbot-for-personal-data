@@ -1,11 +1,11 @@
-from utils.formatting import clean_khmer as _canon_clean_khmer
 import json
-import re
 import os
-import typesense
-import unicodedata
 from pathlib import Path
+
+import typesense
 from dotenv import load_dotenv
+
+from utils.formatting import clean_khmer as _canon_clean_khmer
 
 # Load environment variables from .env
 load_dotenv(override=True)
@@ -31,8 +31,10 @@ client = typesense.Client(
     }
 )
 
+
 def clean_khmer(*args, **kwargs):
     return _canon_clean_khmer(*args, **kwargs)
+
 
 def main():
     # Load shared enterprise schema from schema.json
@@ -51,21 +53,25 @@ def main():
         required_fields = {f["name"] for f in schema["fields"]}
 
         if existing_fields != required_fields:
-            print(f"[Info] Schema mismatch detected in collection '{collection_name}'. Recreating...")
+            print(
+                f"[Info] Schema mismatch detected in collection '{collection_name}'. Recreating..."
+            )
             needs_recreation = True
         else:
-            print(f"[Info] Active collection schema matches schema.json perfectly.")
-    except Exception:
+            print("[Info] Active collection schema matches schema.json perfectly.")
+    except (OSError, RuntimeError, ValueError):
         print(f"[Info] Collection '{collection_name}' does not exist yet. Creating...")
         needs_recreation = True
 
     if needs_recreation:
         try:
             client.collections[collection_name].delete()
-        except Exception:
-            pass
+        except (OSError, RuntimeError, ValueError) as exc:
+            print(f"[Info] Skipped deleting collection '{collection_name}': {exc}")
         client.collections.create(schema)
-        print(f"[Info] Collection '{collection_name}' created successfully from schema.json.")
+        print(
+            f"[Info] Collection '{collection_name}' created successfully from schema.json."
+        )
 
     chuon_nath_path = ROOT_DIR / "chuon_nath_full.json"
     if not chuon_nath_path.exists():
@@ -108,6 +114,7 @@ def main():
     print(
         f"Successfully ingested {len(documents)} enterprise records into Typesense collection '{collection_name}'!"
     )
+
 
 if __name__ == "__main__":
     main()

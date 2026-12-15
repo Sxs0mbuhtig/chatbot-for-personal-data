@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 # Reuses load_openapi_document and _resolve_ref from your OpenAPI loader:
 # from km_lexicon.tests.openapi_loader import _resolve_ref, load_openapi_document

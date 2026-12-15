@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import inspect
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,14 +18,16 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/events", tags=["Events & Webhooks"])
 
 # Global daemon references to prevent NameError
-daemon_instance: Optional[Any] = None
-daemon_task: Optional[Any] = None
+daemon_instance: Any | None = None
+daemon_task: Any | None = None
 
 
 class TriggerRequest(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
-    reason: str = Field(..., min_length=1, description="Reason for waking or triggering the daemon")
+    reason: str = Field(
+        ..., min_length=1, description="Reason for waking or triggering the daemon"
+    )
 
 
 class WebhookTriggerResult(BaseModel):
@@ -43,7 +45,7 @@ class WebhookTriggerEnvelope(QueryResponseEnvelope[WebhookTriggerResult]):
         default=QueryOutcome.PERMITTED,
         description="Deterministic outcome for webhook daemon trigger requests",
     )
-    data: Optional[WebhookTriggerResult] = Field(
+    data: WebhookTriggerResult | None = Field(
         default=None,
         description="Trigger execution summary when outcome is 'permitted'",
     )
@@ -53,9 +55,18 @@ class WebhookTriggerEnvelope(QueryResponseEnvelope[WebhookTriggerResult]):
     "/trigger",
     response_model=WebhookTriggerEnvelope,
     responses={
-        422: {"model": QueryResponseEnvelope, "description": "Invalid trigger request payload"},
-        500: {"model": QueryResponseEnvelope, "description": "Webhook trigger execution error"},
-        503: {"model": QueryResponseEnvelope, "description": "Background daemon unavailable"},
+        422: {
+            "model": QueryResponseEnvelope,
+            "description": "Invalid trigger request payload",
+        },
+        500: {
+            "model": QueryResponseEnvelope,
+            "description": "Webhook trigger execution error",
+        },
+        503: {
+            "model": QueryResponseEnvelope,
+            "description": "Background daemon unavailable",
+        },
     },
 )
 async def trigger_webhook(payload: TriggerRequest) -> WebhookTriggerEnvelope:

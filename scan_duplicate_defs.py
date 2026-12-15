@@ -16,6 +16,7 @@ Capabilities:
    `--min-count`, `--category`, `--name-pattern`), and optional `sed` / `grep`
    remediation hints (`--show-hints`).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,9 +26,9 @@ import json
 import re
 import sys
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable
 
 DEFAULT_EXCLUDE_DIRS = {
     ".git",
@@ -150,18 +151,22 @@ def _format_signature(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     return f"{prefix}{node.name}({', '.join(parts)}){ret}"
 
 
-def _extract_decorators(node: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[str, ...]:
+def _extract_decorators(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> tuple[str, ...]:
     out: list[str] = []
     for dec in node.decorator_list:
         try:
             out.append(f"@{ast.unparse(dec)}")
-        except Exception:
+        except (AttributeError, RecursionError, TypeError, ValueError):
             out.append("@<decorator>")
     return tuple(out)
 
 
 class _ScopedDefVisitor(ast.NodeVisitor):
-    def __init__(self, rel_path: str, is_scratch: bool, ignored_names: set[str]) -> None:
+    def __init__(
+        self, rel_path: str, is_scratch: bool, ignored_names: set[str]
+    ) -> None:
         self.rel_path = rel_path
         self.is_scratch = is_scratch
         self.ignored_names = ignored_names
@@ -246,11 +251,7 @@ def collect_defs(
         for occ in visitor.occurrences:
             grouped_by_name[occ.name].append(occ)
 
-    return {
-        name: occs
-        for name, occs in grouped_by_name.items()
-        if len(occs) > 1
-    }
+    return {name: occs for name, occs in grouped_by_name.items() if len(occs) > 1}
 
 
 def classify_group(occs: list[DefOccurrence]) -> str:
@@ -289,9 +290,9 @@ def _matches_filter(
         return False
     if name_regex and not name_regex.search(name):
         return False
-    if file_glob and not any(fnmatch.fnmatchcase(o.file, file_glob) for o in occs):
-        return False
-    return True
+    return not (
+        file_glob and not any(fnmatch.fnmatchcase(o.file, file_glob) for o in occs)
+    )
 
 
 def _print_remediation_hints(name: str, occs: list[DefOccurrence]) -> None:
@@ -426,7 +427,9 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     grouped: dict[str, list[tuple[str, list[DefOccurrence]]]] = defaultdict(list)
-    for name, occs in sorted(filtered_dups.items(), key=lambda item: (-len(item[1]), item[0])):
+    for name, occs in sorted(
+        filtered_dups.items(), key=lambda item: (-len(item[1]), item[0])
+    ):
         grouped[classify_group(occs)].append((name, occs))
 
     if args.as_json:
@@ -444,7 +447,9 @@ def main(argv: list[str] | None = None) -> int:
                 ]
                 for cat, items in grouped.items()
             },
-            "root_scratch_candidates": scratch_candidates if not args.include_scratch else [],
+            "root_scratch_candidates": scratch_candidates
+            if not args.include_scratch
+            else [],
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
@@ -461,7 +466,9 @@ def main(argv: list[str] | None = None) -> int:
             for name, occs in items:
                 print(f"=== Duplicate def ({len(occs)}): {name} ===")
                 for occ in occs:
-                    dec_prefix = f"{' '.join(occ.decorators)} " if occ.decorators else ""
+                    dec_prefix = (
+                        f"{' '.join(occ.decorators)} " if occ.decorators else ""
+                    )
                     print(
                         f"  {occ.file}:{occ.line}-{occ.end_line} (col {occ.col}) "
                         f"[{occ.kind} in {occ.scope}] {dec_prefix}{occ.signature}"
@@ -469,8 +476,14 @@ def main(argv: list[str] | None = None) -> int:
                 if args.show_hints:
                     _print_remediation_hints(name, occs)
 
-        if scratch_candidates and not args.include_scratch and args.category in ("ALL", "SCRATCH_DRIFT"):
-            print(f"================ ROOT_SCRATCH_CANDIDATES ({len(scratch_candidates)}) ================")
+        if (
+            scratch_candidates
+            and not args.include_scratch
+            and args.category in ("ALL", "SCRATCH_DRIFT")
+        ):
+            print(
+                f"================ ROOT_SCRATCH_CANDIDATES ({len(scratch_candidates)}) ================"
+            )
             for rel in scratch_candidates:
                 print(f"  {rel}")
 

@@ -1,7 +1,8 @@
 import json
 import os
 import time
-from services.lexicon import ts_client, COLLECTION_NAME
+
+from services.lexicon import COLLECTION_NAME, ts_client
 
 UNMATCHED_FILE = "unmatched_queries.json"
 
@@ -42,7 +43,7 @@ def process_unmatched_telemetry():
             "norm_headword": term,
             "canonical_headword": term,
             "pos": "ន.",
-            "definition": f"ពាក្យ «{term}» ត្រូវ​បាន​បន្ថែម​ស្វ័យប្រវត្តិ​ពី AEO Telemetry Feedback Engine",
+            "definition": f"ពាក្យ «{term}» ត្រូវ\u200bបាន\u200bបន្ថែម\u200bស្វ័យប្រវត្តិ\u200bពី AEO Telemetry Feedback Engine",
             "source_title": "AEO Feedback Engine Auto-Index",
             "is_official_chuon_nath": False,
             "is_variant": False,
@@ -53,7 +54,7 @@ def process_unmatched_telemetry():
             ts_client.collections[COLLECTION_NAME].documents.upsert(doc)
             item["status"] = "auto_indexed_aeo"
             print(f"Successfully indexed '{term}' into Typesense AEO dataset.")
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError) as e:
             print(f"Failed to index '{term}': {e}")
 
     with open(UNMATCHED_FILE, "w", encoding="utf-8") as f:

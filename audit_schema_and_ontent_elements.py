@@ -1,14 +1,15 @@
 import os
-import sys
-import stat
 import sqlite3
+import stat
+import sys
 from pathlib import Path
+
 
 def audit_database(db_path_str):
     db_path = Path(db_path_str)
-    print(f"\n" + "="*60)
+    print("\n" + "=" * 60)
     print(f" DATABASE AUDIT: {db_path.name}")
-    print(f"="*60)
+    print("=" * 60)
 
     if not db_path.exists():
         print(f"[ERROR] Database file not found at: {db_path.resolve()}")
@@ -27,7 +28,9 @@ def audit_database(db_path_str):
     print(f"Size        : {file_size_mb} MB")
     print(f"Permissions : {permissions_str}")
     print(f"Readable    : {is_readable}")
-    print(f"Writable    : {is_writable} {'(LOCKED / READ-ONLY RO)' if not is_writable else '(READ-WRITE RW)'}")
+    print(
+        f"Writable    : {is_writable} {'(LOCKED / READ-ONLY RO)' if not is_writable else '(READ-WRITE RW)'}"
+    )
 
     # 2. Inspect SQLite Schema & Tables
     try:
@@ -59,8 +62,9 @@ def audit_database(db_path_str):
                 print(f"  Sample Row: {sample}")
 
         conn.close()
-    except Exception as e:
+    except (OSError, sqlite3.Error) as e:
         print(f"[ERROR] Failed to query SQLite database: {e}")
+
 
 if __name__ == "__main__":
     # Allow passing custom db paths as args, otherwise default to audit key project dbs

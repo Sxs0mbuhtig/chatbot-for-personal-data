@@ -1,4 +1,3 @@
-import pytest
 from services.multilingual_lexicon import MultilingualLexiconService
 
 

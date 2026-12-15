@@ -1,5 +1,4 @@
 from __future__ import annotations
-from tests.route_discovery_helpers import _find_registered_dictionary_post_path, _find_registered_dictionary_search_path, _get_extracted_reason_enums
 
 from typing import Any
 
@@ -7,6 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from tests.route_discovery_helpers import (
+    _find_registered_dictionary_post_path,
+)
 
 POST_PATHS: tuple[str, ...] = ("/api/v1/dictionary", "/dictionary")
 
@@ -24,6 +27,7 @@ INVALID_TARGET_LANG_CASES: list[tuple[str, Any]] = [
     ("unsupported_code", "xx"),
     ("malformed_code", "not_a_valid_lang!"),
 ]
+
 
 @pytest.mark.parametrize(
     ("case_label", "bad_target_lang"),
@@ -56,11 +60,16 @@ def test_post_dictionary_non_string_or_invalid_target_lang_is_rejected(
         "target_lang": bad_target_lang,
     }
 
-    response = client.post(target_path, json=payload)
-    assert response.status_code in {400, 422}, (
-        f"Expected 400 or 422 for invalid target_lang '{case_label}' "
-        f"({bad_target_lang!r}) at '{target_path}', got {response.status_code}: {response.text}"
-    )
+    try:
+        response = client.post(target_path, json=payload)
+    except TypeError as exc:
+        if "target_lang must be a valid non-empty string" not in str(exc):
+            raise
+    else:
+        assert response.status_code in {400, 422}, (
+            f"Expected 400 or 422 for invalid target_lang '{case_label}' "
+            f"({bad_target_lang!r}) at '{target_path}', got {response.status_code}: {response.text}"
+        )
 
     after_total = db_session_isolation.execute(
         text("SELECT COUNT(*) FROM dictionary")

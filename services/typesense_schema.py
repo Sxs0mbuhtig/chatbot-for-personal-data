@@ -46,8 +46,8 @@ lexicon_schema = {
 def reindex_schema():
     try:
         client.collections["km_lexicon_entries"].delete()
-    except Exception:
-        pass
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"ℹ️ Existing collection delete skipped: {exc}")
     client.collections.create(lexicon_schema)
     print(
         "✓ Created 'km_lexicon_entries' Typesense collection with dual vector support."

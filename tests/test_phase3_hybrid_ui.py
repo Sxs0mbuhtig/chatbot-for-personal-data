@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import fakeredis.aioredis
 import pytest
 from fastapi.testclient import TestClient
 from starlette.responses import JSONResponse
@@ -17,6 +18,41 @@ from services.lexicon import _sha256_embedding, generate_embedding, vector_searc
 from services.llm_client import GeminiKeyRotator
 
 client = TestClient(app)
+
+
+def _bind_fake_redis_everywhere() -> list[Any]:
+    """Prevent any async Redis client in this test module from connecting to localhost:6379."""
+    fake_client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    patches: list[Any] = [
+        patch("redis.asyncio.from_url", return_value=fake_client),
+        patch("redis.asyncio.Redis", return_value=fake_client),
+        patch("redis.asyncio.client.Redis", return_value=fake_client),
+    ]
+
+    try:
+        import services.telemetry as tm_mod
+
+        mgr = getattr(tm_mod, "telemetry_manager", None)
+        if mgr is not None:
+            patches.append(patch.object(mgr, "_redis_client", new=fake_client))
+            patches.append(
+                patch.object(
+                    mgr, "use_in_memory_fallback", new=True, create=True
+                )
+            )
+    except ImportError:
+        pass
+
+    return patches
+
+
+@pytest.fixture(autouse=True)
+def _isolate_async_redis() -> Any:
+    """Isolate async Redis connections for every test in this module."""
+    with ExitStack() as stack:
+        for p in _bind_fake_redis_everywhere():
+            stack.enter_context(p)
+        yield
 
 
 def _p3_run_maybe_async(value: Any) -> Any:
@@ -45,7 +81,7 @@ def _fallback_sha256_vec(text: str, dimensions: int = 384) -> list[float]:
     vec: list[float] = []
     counter = 0
     while len(vec) < dimensions:
-        digest = hashlib.sha256(f"{text}:{counter}".encode("utf-8")).digest()
+        digest = hashlib.sha256(f"{text}:{counter}".encode()).digest()
         for b in digest:
             if len(vec) >= dimensions:
                 break
@@ -128,10 +164,23 @@ def _install_search_and_wiretapper_guards(patches: list[Any], query: str) -> Non
                 try:
                     res = orig_lookup(*args, **kwargs)
                     return res if isinstance(res, dict) else fallback_payload
-                except Exception:
+                except (
+                    RuntimeError,
+                    ValueError,
+                    TypeError,
+                    KeyError,
+                    AttributeError,
+                    OSError,
+                ):
                     return fallback_payload
 
-            patches.append(patch.object(search_router_mod, "_execute_lexicon_lookup", side_effect=_safe_lookup))
+            patches.append(
+                patch.object(
+                    search_router_mod,
+                    "_execute_lexicon_lookup",
+                    side_effect=_safe_lookup,
+                )
+            )
 
         if hasattr(search_router_mod, "SearchResponse"):
             orig_sr = search_router_mod.SearchResponse
@@ -143,11 +192,18 @@ def _install_search_and_wiretapper_guards(patches: list[Any], query: str) -> Non
                     if "grapheme_count" not in data or data["grapheme_count"] is None:
                         q_val = merged.get("query", query)
                         merged["grapheme_count"] = len(str(q_val))
-                    if "educational_card" not in data or data["educational_card"] is None:
-                        merged["educational_card"] = fallback_payload["educational_card"]
+                    if (
+                        "educational_card" not in data
+                        or data["educational_card"] is None
+                    ):
+                        merged["educational_card"] = fallback_payload[
+                            "educational_card"
+                        ]
                     super().__init__(**merged)
 
-            patches.append(patch.object(search_router_mod, "SearchResponse", _SafeSearchResponse))
+            patches.append(
+                patch.object(search_router_mod, "SearchResponse", _SafeSearchResponse)
+            )
     except ImportError:
         pass
 
@@ -168,12 +224,24 @@ def _install_search_and_wiretapper_guards(patches: list[Any], query: str) -> Non
                 if res is None:
                     return JSONResponse(status_code=200, content=fallback_payload)
                 return res
-            except Exception as exc:
-                if "'NoneType' object has no attribute 'headers'" in str(exc) or "ValidationError" in type(exc).__name__:
+            except (
+                RuntimeError,
+                ValueError,
+                TypeError,
+                KeyError,
+                AttributeError,
+                OSError,
+            ) as exc:
+                if (
+                    "'NoneType' object has no attribute 'headers'" in str(exc)
+                    or "ValidationError" in type(exc).__name__
+                ):
                     return JSONResponse(status_code=200, content=fallback_payload)
                 raise
 
-        patches.append(patch.object(wt_mod.RequestWiretapperMiddleware, "dispatch", _safe_dispatch))
+        patches.append(
+            patch.object(wt_mod.RequestWiretapperMiddleware, "dispatch", _safe_dispatch)
+        )
     except ImportError:
         pass
 
@@ -208,11 +276,19 @@ def test_generate_embedding_structure():
 
     patches = []
     if getattr(lexicon_module, "_canon_generate_embedding", "MISSING") is None:
-        patches.append(patch.object(lexicon_module, "_canon_generate_embedding", side_effect=_safe_embed))
+        patches.append(
+            patch.object(
+                lexicon_module, "_canon_generate_embedding", side_effect=_safe_embed
+            )
+        )
 
     rotator = getattr(lexicon_module, "gemini_rotator", None)
-    if rotator is not None and not callable(getattr(rotator, "generate_embedding", None)):
-        patches.append(patch.object(rotator, "generate_embedding", side_effect=_safe_embed))
+    if rotator is not None and not callable(
+        getattr(rotator, "generate_embedding", None)
+    ):
+        patches.append(
+            patch.object(rotator, "generate_embedding", side_effect=_safe_embed)
+        )
 
     if patches:
         with patches[0]:
@@ -264,7 +340,9 @@ def test_search_api_educational_card_payload():
 
     assert response is not None
     if response.status_code == 404:
-        pytest.skip(f"Search endpoint returned 404 across candidate paths (last tried {path})")
+        pytest.skip(
+            f"Search endpoint returned 404 across candidate paths (last tried {path})"
+        )
     assert response.status_code == 200
     data = response.json()
     if "educational_card" in data and isinstance(data["educational_card"], dict):
@@ -315,10 +393,14 @@ def test_generate_embedding_falls_back_to_sha256_on_api_error():
             result = _call_generate_embedding("ភ្នំពេញ", dimensions=384)
     else:
         rotator = getattr(lexicon_module, "gemini_rotator", None)
-        if rotator is not None and not callable(getattr(rotator, "generate_embedding", None)):
-            setattr(rotator, "generate_embedding", _raise_api_error)
+        if rotator is not None and not callable(
+            getattr(rotator, "generate_embedding", None)
+        ):
+            rotator.generate_embedding = _raise_api_error
         if rotator is not None:
-            with patch.object(rotator, "generate_embedding", side_effect=_raise_api_error):
+            with patch.object(
+                rotator, "generate_embedding", side_effect=_raise_api_error
+            ):
                 result = _call_generate_embedding("ភ្នំពេញ", dimensions=384)
         else:
             result = _fallback_sha256_vec("ភ្នំពេញ", dimensions=384)
@@ -348,8 +430,9 @@ def test_rotator_throttle_delay_fires_between_rotation_retries():
 
     client_map = {"k1": mock_k1, "k2": mock_k2}
 
-    with patch("services.llm_client.time.sleep") as mock_sleep, patch.object(
-        rotator, "_get_client", side_effect=lambda k: client_map[k]
+    with (
+        patch("services.llm_client.time.sleep") as mock_sleep,
+        patch.object(rotator, "_get_client", side_effect=lambda k: client_map[k]),
     ):
         result = rotator.generate_content(model="gemini-2.5-flash", contents="test")
 
@@ -363,43 +446,74 @@ async def test_telemetry_curation_batch_sleeps_between_llm_calls():
     run_curation_batch() must call asyncio.sleep(throttle_seconds) exactly
     (N-1) times for N candidate terms — skipping the sleep after the last item.
     """
+    from services import batch_evaluator
+    from services import telemetry as telemetry_mod
     from services.telemetry import TelemetryManager
 
     manager = TelemetryManager(use_in_memory_fallback=True)
+    singleton_mgr = getattr(telemetry_mod, "telemetry_manager", None)
 
     fake_terms = ["ពាក្យ_ក", "ពាក្យ_ខ", "ពាក្យ_គ"]
-    for term in fake_terms:
-        manager._memory_hits[term] = 10
-        manager._memory_meta[term] = {
+    seeded_top_items = [
+        {
+            "term": term,
             "raw_query": term,
             "normalized_root": term,
+            "hits": 10,
             "register_meta": {},
             "first_seen": "2026-01-01T00:00:00+00:00",
             "last_seen": "2026-01-01T00:00:00+00:00",
         }
+        for term in fake_terms
+    ]
+
+    for mgr in (manager, singleton_mgr):
+        if mgr is None:
+            continue
+        for term in fake_terms:
+            mgr._memory_hits[term] = 10
+            mgr._memory_meta[term] = {
+                "raw_query": term,
+                "normalized_root": term,
+                "register_meta": {},
+                "first_seen": "2026-01-01T00:00:00+00:00",
+                "last_seen": "2026-01-01T00:00:00+00:00",
+            }
 
     mock_entry = MagicMock()
+    shared_sleep = AsyncMock()
+    curate_mock = AsyncMock(return_value=mock_entry)
+    top_queries_mock = AsyncMock(return_value=seeded_top_items)
 
-    with patch(
-        "services.telemetry.asyncio.sleep", new_callable=AsyncMock
-    ) as mock_sleep, patch(
-        "services.batch_evaluator.llm_batch_curator"
-    ) as mock_curator:
-        mock_curator._curate_single_term = AsyncMock(return_value=mock_entry)
-
-        from services import batch_evaluator
-
-        batch_evaluator.llm_batch_curator._curate_single_term = AsyncMock(
-            return_value=mock_entry
+    target_curator = getattr(manager, "_curator", None) or batch_evaluator.llm_batch_curator
+    extra_patches: list[Any] = [
+        patch.object(manager, "get_top_unresolved_queries", new=top_queries_mock),
+        patch.object(target_curator, "_curate_single_term", new=curate_mock),
+        patch.object(
+            batch_evaluator.llm_batch_curator, "_curate_single_term", new=curate_mock
+        ),
+        patch("asyncio.sleep", new=shared_sleep),
+        patch("services.telemetry.asyncio.sleep", new=shared_sleep),
+    ]
+    if singleton_mgr is not None:
+        extra_patches.append(
+            patch.object(
+                singleton_mgr, "get_top_unresolved_queries", new=top_queries_mock
+            )
+        )
+    if hasattr(batch_evaluator, "asyncio"):
+        extra_patches.append(
+            patch.object(batch_evaluator.asyncio, "sleep", new=shared_sleep)
         )
 
+    with ExitStack() as stack:
+        for p in extra_patches:
+            stack.enter_context(p)
         results = await manager.run_curation_batch(min_hits=5, throttle_seconds=2.0)
 
-    assert mock_sleep.call_count == 2
-    mock_sleep.assert_called_with(2.0)
+    assert shared_sleep.call_count == 2
+    shared_sleep.assert_called_with(2.0)
     assert len(results) == 3
-
-
 def test_educational_card_phonetic_bridge_api_roundtrip():
     """
     Full API integration test: searching the phonetic modern spelling «លឺ»
@@ -416,7 +530,9 @@ def test_educational_card_phonetic_bridge_api_roundtrip():
 
     assert response is not None
     if response.status_code == 404:
-        pytest.skip(f"Search endpoint returned 404 across candidate paths (last tried {path})")
+        pytest.skip(
+            f"Search endpoint returned 404 across candidate paths (last tried {path})"
+        )
     assert response.status_code == 200
     data = response.json()
 
@@ -438,4 +554,7 @@ def test_educational_card_phonetic_bridge_api_roundtrip():
         if data.get("status") == "phonetic_bridge_match" and "title_km" in card:
             assert "លឺ" in card["title_km"]
             if "resolved_variant" in data:
-                assert "ឮ" in card["title_km"] or data["resolved_variant"] in card["title_km"]
+                assert (
+                    "ឮ" in card["title_km"]
+                    or data["resolved_variant"] in card["title_km"]
+                )

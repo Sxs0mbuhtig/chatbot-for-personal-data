@@ -1,8 +1,9 @@
-import pytest
 import httpx
-from app.corpus.sanitizer import CorpusSanitizer
-from app.corpus.extractor import CorpusExtractor
+import pytest
+
 from app.corpus.crawler import AsyncCorpusCrawler
+from app.corpus.extractor import CorpusExtractor
+from app.corpus.sanitizer import CorpusSanitizer
 
 
 def test_sanitizer_normalization_and_deduplication():
@@ -57,11 +58,15 @@ def test_extractor_boilerplate_stripping():
 async def test_crawler_async_fetching():
     """Verify asynchronous crawling with MockTransport and rate limiting."""
     transport = httpx.MockTransport(
-        lambda request: httpx.Response(200, text="<html><body>Crawled Khmer Corpus Content</body></html>")
+        lambda request: httpx.Response(
+            200, text="<html><body>Crawled Khmer Corpus Content</body></html>"
+        )
     )
     async with httpx.AsyncClient(transport=transport) as client:
         crawler = AsyncCorpusCrawler(request_delay=0.1)
-        url, html_content, status_code = await crawler.fetch_page(client, "https://example.com/corpus-page")
+        url, html_content, status_code = await crawler.fetch_page(
+            client, "https://example.com/corpus-page"
+        )
 
         assert status_code == 200
         assert "Crawled Khmer Corpus Content" in html_content

@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sqlite3
+
 import unicodedata2 as unicodedata
 
 try:

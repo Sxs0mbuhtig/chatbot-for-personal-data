@@ -1,9 +1,10 @@
-import json
 import asyncio
+import json
 import logging
 from datetime import datetime, timezone
-from typing import Dict, List, Any, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 try:
     import redis.asyncio as aioredis
@@ -30,7 +31,7 @@ class UnresolvedQueryMetadata(BaseModel):
     model_config = ConfigDict(extra="ignore")
     raw_query: str
     normalized_root: str
-    register_meta: Dict[str, Any] = Field(default_factory=dict)
+    register_meta: dict[str, Any] = Field(default_factory=dict)
     first_seen: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
@@ -57,11 +58,11 @@ class TelemetryManager:
         self.redis_db = redis_db
         self.use_in_memory_fallback = use_in_memory_fallback
 
-        self._redis_client: Optional[Any] = None
-        self._memory_hits: Dict[str, int] = {}
-        self._memory_meta: Dict[str, Dict[str, Any]] = {}
+        self._redis_client: Any | None = None
+        self._memory_hits: dict[str, int] = {}
+        self._memory_meta: dict[str, dict[str, Any]] = {}
 
-    async def get_redis_client(self) -> Optional[Any]:
+    async def get_redis_client(self) -> Any | None:
         """Lazy initialization of async Redis client with connection error fallback."""
         if not HAS_REDIS or aioredis is None:
             return None
@@ -82,7 +83,7 @@ class TelemetryManager:
             await client.ping()
             self._redis_client = client
             return self._redis_client
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, TypeError) as e:
             logger.warning(
                 f"[TelemetryManager Redis Notice]: Could not connect to Redis at {self.redis_host}:{self.redis_port}. Degrading to in-memory fallback store. Error: {e}"
             )
@@ -93,7 +94,7 @@ class TelemetryManager:
         self,
         raw_query: str,
         normalized_root: str,
-        register_meta: Optional[Dict[str, Any]] = None,
+        register_meta: dict[str, Any] | None = None,
     ) -> None:
         """
         Asynchronously records zero-hit/unresolved query telemetry to Redis or in-memory fallback.
@@ -130,7 +131,7 @@ class TelemetryManager:
                     }
                     await client.hset(meta_key, mapping=payload)
                 return
-            except Exception as e:
+            except (OSError, RuntimeError, ValueError, TypeError) as e:
                 logger.warning(
                     f"[TelemetryManager Redis Recording Exception]: {e}. Falling back to in-memory store."
                 )
@@ -148,7 +149,7 @@ class TelemetryManager:
         else:
             self._memory_meta[root_key]["last_seen"] = now_iso
 
-    async def get_top_unresolved_queries(self, limit: int = 50) -> List[Dict[str, Any]]:
+    async def get_top_unresolved_queries(self, limit: int = 50) -> list[dict[str, Any]]:
         """
         Returns top N unresolved search terms sorted by hit frequency.
         """
@@ -168,7 +169,7 @@ class TelemetryManager:
                     if raw_meta.get("register_meta"):
                         try:
                             reg_meta_parsed = json.loads(raw_meta["register_meta"])
-                        except Exception:
+                        except (json.JSONDecodeError, TypeError, ValueError):
                             reg_meta_parsed = {}
 
                     results.append(
@@ -183,7 +184,7 @@ class TelemetryManager:
                         }
                     )
                 return results
-            except Exception as e:
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError) as e:
                 logger.warning(
                     f"[TelemetryManager Redis Fetch Exception]: {e}. Reading from in-memory fallback."
                 )
@@ -208,7 +209,7 @@ class TelemetryManager:
             )
         return results
 
-    async def clear_processed_queries(self, terms: List[str]) -> None:
+    async def clear_processed_queries(self, terms: list[str]) -> None:
         """
         Removes evaluated terms from Redis sorted set and metadata store.
         """
@@ -223,7 +224,7 @@ class TelemetryManager:
                     await client.zrem("lexicon:unresolved_hits", term)
                     await client.delete(f"lexicon:unresolved_meta:{term}")
                 return
-            except Exception as e:
+            except (OSError, RuntimeError, ValueError, TypeError) as e:
                 logger.warning(f"[TelemetryManager Redis Clear Exception]: {e}")
 
         # In-Memory Clear

@@ -1,15 +1,15 @@
 # scripts/fix_blank_definitions.py
 
 import re
-from typing import Dict, List, Any
+from typing import Any
 
 
-def cleanup_lexicon_database(db_entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def cleanup_lexicon_database(db_entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Iterates through the entire lexicon DB, cleans invalid definitions (e.g., sole '។'),
     and merges duplicate definitions for the same headword.
     """
-    grouped_entries: Dict[str, Dict[str, Any]] = {}
+    grouped_entries: dict[str, dict[str, Any]] = {}
 
     for entry in db_entries:
         headword = entry.get("headword", "").strip()
@@ -31,8 +31,8 @@ def cleanup_lexicon_database(db_entries: List[Dict[str, Any]]) -> List[Dict[str,
             # បើមាន Headword ដូចគ្នា ធ្វើការផ្លាស់ប្តូរ ឬបន្ថែមនិយមន័យត្រឹមត្រូវបញ្ចូលគ្នា
             existing_def = grouped_entries[headword]["definition"]
             if cleaned_def not in existing_def:
-                grouped_entries[headword][
-                    "definition"
-                ] = f"{existing_def}\n{cleaned_def}"
+                grouped_entries[headword]["definition"] = (
+                    f"{existing_def}\n{cleaned_def}"
+                )
 
     return list(grouped_entries.values())

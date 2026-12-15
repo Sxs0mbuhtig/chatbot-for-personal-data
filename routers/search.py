@@ -11,27 +11,36 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Query
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from app.error_envelope import (
     GuardRefusedError,
     GuardRefusedReason,
     QueryOutcome,
     QueryResponseEnvelope,
-    RateLimitExceededError,
     RateLimitedReason,
+    RateLimitExceededError,
 )
 from khmer_normalizer import (
     GuardRefusedError as NormalizerGuardRefusedError,
+)
+from khmer_normalizer import (
     clean_khmer_text as normalize_khmer,
+)
+from khmer_normalizer import (
     sanitize_khmer_punctuation,
     validate_non_empty_query,
 )
-from schemas.search import EducationalCard, SearchResponse
+from schemas.search import (
+    EducationalCard,
+    MilitaryContextSchema,
+    SearchResponse,
+    SearchResultItem,
+)
 from services.lexicon_aggregator import aggregate_entry_results
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -43,7 +52,11 @@ load_dotenv(dotenv_path=ROOT_DIR / ".env", override=False)
 try:
     from variant_generator import (
         MAX_VARIANTS_PER_QUERY as _VG_MAX_VARIANTS,
+    )
+    from variant_generator import (
         generate_tier2_variants as _vg_generate_tier2_variants,
+    )
+    from variant_generator import (
         normalize_khmer_query as _vg_normalize_khmer_query,
     )
 except ImportError:
@@ -54,7 +67,7 @@ except ImportError:
 logger = logging.getLogger("km_lexicon.routers.search")
 router = APIRouter(tags=["Search Engine"])
 
-_DB_ENV_KEYS: Tuple[str, ...] = (
+_DB_ENV_KEYS: tuple[str, ...] = (
     "CORPUS_DB_PATH",
     "SQLITE_DB_PATH",
     "DB_PATH",
@@ -65,11 +78,13 @@ _DB_ENV_KEYS: Tuple[str, ...] = (
 
 _TS_COLLECTION_NAME = os.getenv("TYPESENSE_COLLECTION", "km_lexicon_entries")
 _TS_COLLECTION_CACHE_TTL_SECONDS = float(os.getenv("TYPESENSE_COLLECTION_TTL", "30.0"))
-_ts_collection_state: Dict[str, Tuple[bool, float]] = {}
+_ts_collection_state: dict[str, tuple[bool, float]] = {}
 
 DB_PATH = os.getenv("CORPUS_DB_PATH", "chuon_nath_fts.db")
 LOG_FILE = os.getenv("MISSING_LEXICON_LOG_FILE", "missing_lexicon_audit.log")
-AUDIT_UNMATCHED_ENABLED = os.getenv("AUDIT_UNMATCHED_QUERIES", "true").strip().lower() in {
+AUDIT_UNMATCHED_ENABLED = os.getenv(
+    "AUDIT_UNMATCHED_QUERIES", "true"
+).strip().lower() in {
     "1",
     "true",
     "yes",
@@ -90,7 +105,7 @@ POS_ORDER_MAP = {
 _UNSAFE_FRAGMENT_RE = re.compile(
     r"(?is)</?script[^>]*>|drop\s+table|;\s*--|\.\./|\x00",
 )
-_TABLE_COLUMNS_CACHE: Dict[Tuple[str, str], Set[str]] = {}
+_TABLE_COLUMNS_CACHE: dict[tuple[str, str], set[str]] = {}
 _CACHE_LOCK = threading.Lock()
 _LOG_DIR_INITIALIZED = False
 
@@ -102,7 +117,7 @@ class DictionarySearchEnvelope(QueryResponseEnvelope[SearchResponse]):
         default=QueryOutcome.PERMITTED,
         description="Deterministic outcome for dictionary search requests",
     )
-    data: Optional[SearchResponse] = Field(
+    data: SearchResponse | None = Field(
         default=None,
         description="Structured dictionary search payload when outcome is 'permitted'",
     )
@@ -132,31 +147,142 @@ def _sanitize_search_query(raw_query: str) -> str:
     """Strip unsafe SQL/script/path/control fragments from a normalized query string."""
     cleaned = _UNSAFE_FRAGMENT_RE.sub("", raw_query or "")
     if callable(_vg_normalize_khmer_query):
-        return _vg_normalize_khmer_query(cleaned)
+        try:
+            normalized = _vg_normalize_khmer_query(cleaned)
+            if isinstance(normalized, str):
+                return normalized.strip()
+        except (OSError, RuntimeError, ValueError, TypeError, AttributeError) as exc:
+            logger.debug("Variant normalizer fallback for '%s': %s", cleaned, exc)
     return " ".join(cleaned.split()).strip()
+
+
+def _to_result_item(item: Any, idx: int) -> SearchResultItem:
+    """Coerce dict or SearchResultItem into a schema-valid SearchResultItem."""
+    if isinstance(item, SearchResultItem):
+        return item
+    if isinstance(item, dict):
+        entry_km = str(
+            item.get("entry_km")
+            or item.get("headword")
+            or item.get("canonical_headword")
+            or item.get("norm_headword")
+            or ""
+        ).strip()
+        definition_km = str(
+            item.get("definition_km")
+            or item.get("definition")
+            or item.get("all_definitions_km")
+            or item.get("all_definitions_en")
+            or ""
+        ).strip()
+        raw_id = item.get("id")
+        item_id = (
+            str(raw_id).strip()
+            if raw_id is not None and str(raw_id).strip()
+            else f"entry-{idx}"
+        )
+        ipa_raw = (
+            item.get("ipa_km") if "ipa_km" in item else item.get("ipa_transcription")
+        )
+        ipa_km = str(ipa_raw).strip() if ipa_raw is not None and str(ipa_raw).strip() else None
+
+        pos_raw = item.get("pos")
+        pos_val: str | list[str] | None
+        if isinstance(pos_raw, list):
+            pos_list = [str(p).strip() for p in pos_raw if p is not None and str(p).strip()]
+            pos_val = pos_list if pos_list else "ន."
+        elif pos_raw is not None and str(pos_raw).strip():
+            pos_val = str(pos_raw).strip()
+        else:
+            pos_val = "ន."
+
+        defs_raw = item.get("definitions_list")
+        defs_list = (
+            [str(d).strip() for d in defs_raw if d is not None and str(d).strip()]
+            if isinstance(defs_raw, list)
+            else []
+        )
+
+        source_raw = item.get("source")
+        source_val = (
+            str(source_raw).strip()
+            if source_raw is not None and str(source_raw).strip()
+            else "វចនានុក្រមជួន ណាត (ចេញផ្សាយគ្រឹះសករាជ ១៩៦៧)"
+        )
+
+        pos_full_raw = item.get("pos_full")
+        pos_full_val = (
+            str(pos_full_raw).strip()
+            if pos_full_raw is not None and str(pos_full_raw).strip()
+            else "នាម"
+        )
+
+        return SearchResultItem(
+            id=item_id,
+            entry_km=entry_km,
+            ipa_km=ipa_km,
+            definition_km=definition_km,
+            definitions_list=defs_list,
+            source=source_val,
+            pos=pos_val,
+            pos_full=pos_full_val,
+        )
+    raise TypeError(f"Unsupported result item type: {type(item).__name__}")
+
+
+def _to_military_reference(domain_ref: Any) -> MilitaryContextSchema | None:
+    """Coerce domain knowledge dict into MilitaryContextSchema if valid, else None."""
+    if domain_ref is None:
+        return None
+    if isinstance(domain_ref, MilitaryContextSchema):
+        return domain_ref
+    if isinstance(domain_ref, dict):
+        title = str(domain_ref.get("title") or "").strip()
+        explanation = str(domain_ref.get("explanation") or "").strip()
+        source = str(domain_ref.get("source") or "").strip()
+        breakdown_raw = domain_ref.get("breakdown")
+        breakdown = (
+            [str(b) for b in breakdown_raw if b is not None]
+            if isinstance(breakdown_raw, list)
+            else []
+        )
+        if title and explanation and source:
+            try:
+                return MilitaryContextSchema(
+                    title=title,
+                    explanation=explanation,
+                    breakdown=breakdown,
+                    source=source,
+                )
+            except ValidationError:
+                return None
+    return None
 
 
 def _generate_bounded_variants(
     query: str,
     max_variants: int = _VG_MAX_VARIANTS,
-) -> List[str]:
+) -> list[str]:
     """Generate bounded Tier 2 candidate variants via variant_generator without mutating input."""
     cap = max(0, min(int(max_variants), _VG_MAX_VARIANTS))
     if not query or cap <= 0:
         return []
 
     if callable(_vg_generate_tier2_variants):
-        raw_variants = _vg_generate_tier2_variants(query, max_variants=cap)
-        candidates: List[str] = []
-        seen = {query}
-        for item in raw_variants:
-            cleaned_item = _sanitize_search_query(str(item))
-            if cleaned_item and cleaned_item not in seen:
-                seen.add(cleaned_item)
-                candidates.append(cleaned_item)
-                if len(candidates) >= cap:
-                    return candidates
-        return candidates
+        try:
+            raw_variants = _vg_generate_tier2_variants(query, max_variants=cap)
+            candidates: list[str] = []
+            seen = {query}
+            for item in raw_variants or []:
+                cleaned_item = _sanitize_search_query(str(item))
+                if cleaned_item and cleaned_item not in seen:
+                    seen.add(cleaned_item)
+                    candidates.append(cleaned_item)
+                    if len(candidates) >= cap:
+                        return candidates
+            return candidates
+        except (OSError, RuntimeError, ValueError, TypeError, AttributeError) as exc:
+            logger.debug("Tier-2 variant generator fallback for '%s': %s", query, exc)
 
     swaps = (
         ("ន", "ណ"),
@@ -184,7 +310,9 @@ def _generate_bounded_variants(
 def _init_typesense_client() -> Any:
     """Initialize Typesense client safely without raising ConfigError on empty/missing keys."""
     raw_key = (os.getenv("TYPESENSE_API_KEY") or "").strip()
-    if not raw_key and (os.getenv("PYTEST_CURRENT_TEST") or "pytest" in " ".join(sys.argv)):
+    if not raw_key and (
+        os.getenv("PYTEST_CURRENT_TEST") or "pytest" in " ".join(sys.argv)
+    ):
         raw_key = "test-typesense-api-key"
 
     if not raw_key:
@@ -214,7 +342,7 @@ def _init_typesense_client() -> Any:
                 "connection_timeout_seconds": 2,
             }
         )
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
         logger.warning("Typesense client initialization skipped/failed: %s", exc)
         return None
 
@@ -238,12 +366,20 @@ def _typesense_collection_ready(client: Any, collection_name: str) -> bool:
     try:
         client.collections[collection_name].retrieve()
         with _CACHE_LOCK:
-            _ts_collection_state[collection_name] = (True, now + _TS_COLLECTION_CACHE_TTL_SECONDS)
+            _ts_collection_state[collection_name] = (
+                True,
+                now + _TS_COLLECTION_CACHE_TTL_SECONDS,
+            )
         return True
-    except Exception as exc:
-        logger.debug("Typesense collection '%s' not ready yet: %s", collection_name, exc)
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        logger.debug(
+            "Typesense collection '%s' not ready yet: %s", collection_name, exc
+        )
         with _CACHE_LOCK:
-            _ts_collection_state[collection_name] = (False, now + _TS_COLLECTION_CACHE_TTL_SECONDS)
+            _ts_collection_state[collection_name] = (
+                False,
+                now + _TS_COLLECTION_CACHE_TTL_SECONDS,
+            )
         return False
 
 
@@ -253,7 +389,7 @@ def _invalidate_typesense_collection_cache(collection_name: str) -> None:
         _ts_collection_state.pop(collection_name, None)
 
 
-def _get_dictionary_columns(conn: sqlite3.Connection, db_key: str) -> Set[str]:
+def _get_dictionary_columns(conn: sqlite3.Connection, db_key: str) -> set[str]:
     """Return cached column names for the `dictionary` table."""
     cache_key = (db_key, "dictionary")
     with _CACHE_LOCK:
@@ -262,14 +398,14 @@ def _get_dictionary_columns(conn: sqlite3.Connection, db_key: str) -> Set[str]:
             return cached
 
     rows = conn.execute("PRAGMA table_info(dictionary)").fetchall()
-    cols = {row["name"] for row in rows if "name" in row.keys()}
+    cols = {row["name"] for row in rows if "name" in row}
     if cols:
         with _CACHE_LOCK:
             _TABLE_COLUMNS_CACHE[cache_key] = cols
     return cols
 
 
-def _normalize_typesense_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
+def _normalize_typesense_doc(doc: dict[str, Any]) -> dict[str, Any]:
     """Normalize Typesense document fields into a consistent dictionary record."""
     normalized = dict(doc)
     if "headword" not in normalized and "canonical_headword" in normalized:
@@ -283,39 +419,45 @@ def _normalize_typesense_doc(doc: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(normalized.get("homonyms_json"), str):
         try:
             normalized["homonyms"] = json.loads(normalized["homonyms_json"])
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError, ValueError) as exc:
+            logger.debug("Failed parsing homonyms_json: %s", exc)
     return normalized
 
 
-def _query_typesense(cleaned_query: str, limit: int) -> List[Dict[str, Any]]:
+def _query_typesense(cleaned_query: str, limit: int) -> list[dict[str, Any]]:
     """Query Typesense collection if ready, falling back cleanly on error."""
-    if not cleaned_query or not _typesense_collection_ready(typesense_client, _TS_COLLECTION_NAME):
+    if not cleaned_query or not _typesense_collection_ready(
+        typesense_client, _TS_COLLECTION_NAME
+    ):
         return []
 
     try:
-        search_result = typesense_client.collections[_TS_COLLECTION_NAME].documents.search(
+        search_result = typesense_client.collections[
+            _TS_COLLECTION_NAME
+        ].documents.search(
             {
                 "q": cleaned_query,
                 "query_by": "canonical_headword,all_definitions_km,all_definitions_en",
                 "per_page": limit,
             }
         )
-        hits: List[Dict[str, Any]] = []
+        hits: list[dict[str, Any]] = []
         for hit in search_result.get("hits", []):
             doc = hit.get("document", {})
             if isinstance(doc, dict):
                 hits.append(_normalize_typesense_doc(doc))
         return hits
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
         msg = str(exc).lower()
         if "404" in msg or "not found" in msg:
             _invalidate_typesense_collection_cache(_TS_COLLECTION_NAME)
-        logger.debug("Typesense lookup fallback to SQLite for '%s': %s", cleaned_query, exc)
+        logger.debug(
+            "Typesense lookup fallback to SQLite for '%s': %s", cleaned_query, exc
+        )
         return []
 
 
-def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any]]:
+def _query_sqlite_fallback(cleaned_query: str, limit: int) -> list[dict[str, Any]]:
     """Query SQLite dictionary table with schema-safe column selection and deterministic ordering."""
     if not cleaned_query:
         return []
@@ -332,7 +474,14 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any
             cols = _get_dictionary_columns(conn, resolved_key)
             desired_cols = [
                 c
-                for c in ("headword", "definition", "pos", "register", "ipa_transcription")
+                for c in (
+                    "id",
+                    "headword",
+                    "definition",
+                    "pos",
+                    "register",
+                    "ipa_transcription",
+                )
                 if c in cols
             ]
             if not desired_cols or "headword" not in cols:
@@ -342,7 +491,7 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any
             select_clause = ", ".join(desired_cols)
 
             predicates = ["headword = ?"]
-            params: List[Any] = [cleaned_query]
+            params: list[Any] = [cleaned_query]
             if has_norm:
                 predicates.append("norm_headword = ?")
                 params.append(cleaned_query)
@@ -355,7 +504,7 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any
                     "WHEN norm_headword = ? THEN 1 "
                     "ELSE 2 END, headword ASC"
                 )
-                order_params: List[Any] = [cleaned_query, cleaned_query]
+                order_params: list[Any] = [cleaned_query, cleaned_query]
             else:
                 order_clause = "CASE WHEN headword = ? THEN 0 ELSE 2 END, headword ASC"
                 order_params = [cleaned_query]
@@ -367,18 +516,27 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> List[Dict[str, Any
             )
             rows = conn.execute(sql, params + order_params + [limit]).fetchall()
             return [dict(row) for row in rows]
-    except Exception as exc:
-        logger.warning("SQLite dictionary lookup error for '%s': %s", cleaned_query, exc)
+    except (
+        sqlite3.Error,
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+    ) as exc:
+        logger.warning(
+            "SQLite dictionary lookup error for '%s': %s", cleaned_query, exc
+        )
         return []
 
 
 def _run_aggregator(
-    entries: List[Dict[str, Any]],
+    entries: list[dict[str, Any]],
     cleaned_query: str,
-) -> Tuple[List[Any], Dict[str, List[Any]], Optional[Dict[str, Any]]]:
+) -> tuple[list[Any], dict[str, list[Any]], dict[str, Any] | None]:
     """Adapt aggregate_entry_results output across list or structured dict return shapes."""
-    categorized: Dict[str, List[Any]] = {}
-    domain_ref: Optional[Dict[str, Any]] = None
+    categorized: dict[str, list[Any]] = {}
+    domain_ref: dict[str, Any] | None = None
 
     if not entries:
         return [], categorized, domain_ref
@@ -386,9 +544,32 @@ def _run_aggregator(
     try:
         raw_agg = aggregate_entry_results(entries, cleaned_query)
     except TypeError:
-        raw_agg = aggregate_entry_results(entries)
-    except Exception as exc:
-        logger.debug("Aggregator fallback to raw entries for '%s': %s", cleaned_query, exc)
+        try:
+            raw_agg = aggregate_entry_results(entries)
+        except (
+            sqlite3.Error,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+        ) as exc:
+            logger.debug(
+                "Aggregator fallback to raw entries for '%s': %s", cleaned_query, exc
+            )
+            return entries, categorized, domain_ref
+    except (
+        sqlite3.Error,
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+    ) as exc:
+        logger.debug(
+            "Aggregator fallback to raw entries for '%s': %s", cleaned_query, exc
+        )
         return entries, categorized, domain_ref
 
     if isinstance(raw_agg, list):
@@ -397,7 +578,12 @@ def _run_aggregator(
     if isinstance(raw_agg, dict):
         if isinstance(raw_agg.get("domain_knowledge"), dict):
             domain_ref = raw_agg["domain_knowledge"]
-        for key in ("jewelry_compounds", "hardware_compounds", "military_compounds", "base_meanings"):
+        for key in (
+            "jewelry_compounds",
+            "hardware_compounds",
+            "military_compounds",
+            "base_meanings",
+        ):
             val = raw_agg.get(key)
             if isinstance(val, list) and val:
                 categorized[key] = val
@@ -426,13 +612,15 @@ def _record_unmatched_query(cleaned_query: str) -> None:
         ts = datetime.now(timezone.utc).isoformat()
         with log_path.open("a", encoding="utf-8") as fh:
             fh.write(f"[{ts}] UNMATCHED_QUERY: {cleaned_query}\n")
-    except Exception as exc:
-        logger.debug("Unmatched query audit write skipped for '%s': %s", cleaned_query, exc)
+    except (OSError, ValueError) as exc:
+        logger.debug(
+            "Unmatched query audit write skipped for '%s': %s", cleaned_query, exc
+        )
 
 
 def _build_educational_card(
     cleaned_query: str,
-    aggregated: List[Any],
+    aggregated: list[Any],
     is_official: bool,
 ) -> EducationalCard:
     """Build a schema-compliant EducationalCard matching schemas/search.py."""
@@ -443,15 +631,17 @@ def _build_educational_card(
             if isinstance(first, dict)
             else getattr(first, "register", None)
         )
-        register_label = str(register_raw).strip() if register_raw else "ទូទៅ (វចនានុក្រមជួន ណាត)"
+        register_label = (
+            str(register_raw).strip()
+            if register_raw is not None and str(register_raw).strip()
+            else "ទូទៅ (វចនានុក្រមជួន ណាត)"
+        )
         historical_km = (
             f"ពាក្យ «{cleaned_query}» មានកំណត់ត្រាក្នុងវចនានុក្រមខ្មែរ សម្ដេចព្រះសង្ឃរាជ ជួន ណាត។"
         )
     else:
         register_label = "ពាក្យថ្មី / រង់ចាំការពិនិត្យ"
-        historical_km = (
-            f"ពាក្យ «{cleaned_query}» មិនទាន់មានក្នុងវចនានុក្រមជួន ណាត នៅឡើយទេ ហើយត្រូវបានបញ្ជូនទៅក្នុងជួរវិភាគ។"
-        )
+        historical_km = f"ពាក្យ «{cleaned_query}» មិនទាន់មានក្នុងវចនានុក្រមជួន ណាត នៅឡើយទេ ហើយត្រូវបានបញ្ជូនទៅក្នុងជួរវិភាគ។"
 
     return EducationalCard(
         title_km=cleaned_query,
@@ -463,13 +653,34 @@ def _build_educational_card(
 
 def _build_search_response(
     cleaned_query: str,
-    aggregated: List[Any],
-    categorized: Dict[str, List[Any]],
-    domain_ref: Optional[Dict[str, Any]],
-    resolved_variant: Optional[str] = None,
+    aggregated: list[Any],
+    categorized: dict[str, list[Any]],
+    domain_ref: dict[str, Any] | None,
+    resolved_variant: str | None = None,
 ) -> SearchResponse:
     """Construct SearchResponse with exact required and enriched fields from schemas/search.py."""
-    total_count = len(aggregated)
+    coerced_results: list[SearchResultItem] = []
+    for i, item in enumerate(aggregated):
+        try:
+            coerced_results.append(_to_result_item(item, i))
+        except (TypeError, ValueError, ValidationError) as exc:
+            logger.debug("Skipping malformed result item %d: %s", i, exc)
+
+    coerced_categorized: dict[str, list[SearchResultItem]] = {}
+    for k, v in categorized.items():
+        if isinstance(v, list):
+            items: list[SearchResultItem] = []
+            for i, item in enumerate(v):
+                try:
+                    items.append(_to_result_item(item, i))
+                except (TypeError, ValueError, ValidationError) as exc:
+                    logger.debug(
+                        "Skipping malformed categorized item '%s'[%d]: %s", k, i, exc
+                    )
+            if items:
+                coerced_categorized[str(k)] = items
+
+    total_count = len(coerced_results)
     is_official = total_count > 0
     status_val = "exact_match" if is_official else "unmatched_queued"
 
@@ -478,7 +689,7 @@ def _build_search_response(
 
     card = _build_educational_card(
         cleaned_query=cleaned_query,
-        aggregated=aggregated,
+        aggregated=coerced_results,
         is_official=is_official,
     )
 
@@ -490,9 +701,9 @@ def _build_search_response(
         total=total_count,
         resolved_variant=resolved_variant if is_official else None,
         educational_card=card,
-        results=aggregated,
-        categorized_compounds=categorized,
-        military_reference=domain_ref,
+        results=coerced_results,
+        categorized_compounds=coerced_categorized,
+        military_reference=_to_military_reference(domain_ref),
     )
 
 
@@ -508,7 +719,9 @@ def _execute_lexicon_lookup(
         entries = _query_sqlite_fallback(safe_query, limit=limit)
 
     if not entries:
-        for variant in _generate_bounded_variants(safe_query, max_variants=_VG_MAX_VARIANTS):
+        for variant in _generate_bounded_variants(
+            safe_query, max_variants=_VG_MAX_VARIANTS
+        ):
             variant_entries = _query_typesense(variant, limit=limit)
             if not variant_entries:
                 variant_entries = _query_sqlite_fallback(variant, limit=limit)
@@ -536,20 +749,27 @@ def _execute_lexicon_lookup(
     response_model=DictionarySearchEnvelope,
     responses={
         403: {"model": QueryResponseEnvelope, "description": "Guard refused query"},
-        422: {"model": QueryResponseEnvelope, "description": "Validation or blank query error"},
+        422: {
+            "model": QueryResponseEnvelope,
+            "description": "Validation or blank query error",
+        },
         429: {"model": QueryResponseEnvelope, "description": "Rate limit exceeded"},
     },
 )
 async def search_dictionary(
     q: str = Query(default="", description="Dictionary headword or query string"),
     limit: int = Query(default=10, ge=1, le=50),
-    simulate_rate_limit: Optional[str] = Query(
+    simulate_rate_limit: str | None = Query(
         default=None,
         description="Optional test hook to simulate rate-limited envelope responses",
     ),
 ) -> DictionarySearchEnvelope:
     """Standardized dictionary search endpoint emitting deterministic QueryResponseEnvelope."""
-    if simulate_rate_limit and str(simulate_rate_limit).strip().lower() in {"1", "true", "yes"}:
+    if simulate_rate_limit and str(simulate_rate_limit).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }:
         raise RateLimitExceededError(
             message="Rate limit exceeded for dictionary search",
             reason=RateLimitedReason.RATE_LIMIT_EXCEEDED,

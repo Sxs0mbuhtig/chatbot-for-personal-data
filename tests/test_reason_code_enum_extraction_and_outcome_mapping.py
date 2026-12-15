@@ -128,7 +128,11 @@ def _validate_extracted_reason_enums(extracted: dict[str, Any]) -> None:
             if not reasons:
                 raise ValueError(f"Empty reason mapping for outcome {outcome!r}")
             for reason_list in reasons.values():
-                items = list(reason_list) if isinstance(reason_list, (list, tuple, set)) else [reason_list]
+                items = (
+                    list(reason_list)
+                    if isinstance(reason_list, (list, tuple, set))
+                    else [reason_list]
+                )
                 if not items:
                     raise ValueError(f"Empty reason enum list for outcome {outcome!r}")
                 for code in items:
@@ -204,7 +208,9 @@ def _has_malformed_reason_entry(extracted: Any) -> bool:
                 if val is None:
                     return True
                 if isinstance(val, (list, tuple, set)):
-                    if not val or any(not isinstance(x, str) or not x.strip() for x in val):
+                    if not val or any(
+                        not isinstance(x, str) or not x.strip() for x in val
+                    ):
                         return True
                 elif isinstance(val, str):
                     if not val.strip():
@@ -212,7 +218,9 @@ def _has_malformed_reason_entry(extracted: Any) -> bool:
                 else:
                     return True
         elif isinstance(reasons, (list, tuple, set)):
-            if not reasons or any(not isinstance(x, str) or not x.strip() for x in reasons):
+            if not reasons or any(
+                not isinstance(x, str) or not x.strip() for x in reasons
+            ):
                 return True
         elif isinstance(reasons, str):
             if not reasons.strip():
@@ -248,7 +256,9 @@ def test_malformed_reason_enums_fail_validation(
     _mutate_reason_enums_in_place(malformed_contract, mutated_reasons)
 
     components = malformed_contract.setdefault("components", {})
-    schemas = components.setdefault("schemas", {}) if isinstance(components, dict) else {}
+    schemas = (
+        components.setdefault("schemas", {}) if isinstance(components, dict) else {}
+    )
     if isinstance(schemas, dict):
         schemas["MalformedReasonResponse"] = {
             "type": "object",

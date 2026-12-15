@@ -3,13 +3,22 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import conftest as km_conftest
 import pytest
 
-import conftest as km_conftest
-
-MALFORMED_AND_NON_UTF8_FIXTURES: list[tuple[str, bytes, type[BaseException] | tuple[type[BaseException], ...]]] = [
-    ("truncated_json_object", b'{"outcome": "permitted", "entries": [', json.JSONDecodeError),
-    ("unquoted_key_and_trailing_comma", b'{outcome: "permitted",}', json.JSONDecodeError),
+MALFORMED_AND_NON_UTF8_FIXTURES: list[
+    tuple[str, bytes, type[BaseException] | tuple[type[BaseException], ...]]
+] = [
+    (
+        "truncated_json_object",
+        b'{"outcome": "permitted", "entries": [',
+        json.JSONDecodeError,
+    ),
+    (
+        "unquoted_key_and_trailing_comma",
+        b'{outcome: "permitted",}',
+        json.JSONDecodeError,
+    ),
     ("empty_file", b"", (json.JSONDecodeError, ValueError)),
     ("invalid_utf8_sequence", b"\xff\xfe\xfd\x80", UnicodeDecodeError),
     ("lone_continuation_byte", b'{"headword": "\x81\x82"}', UnicodeDecodeError),

@@ -4,7 +4,7 @@ import logging
 import os
 import sqlite3
 import time
-from typing import Any, Dict, List
+from typing import Any
 
 from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.error_envelope import (
     GuardRefusedError,
     GuardRefusedReason,
-    LookupErrorReason,
     QueryOutcome,
     QueryResponseEnvelope,
 )
@@ -41,7 +40,7 @@ except ImportError:
             }
         )
         COLLECTION_NAME = "omnisense_lexicon"
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError):
         ts_client = None
         COLLECTION_NAME = "omnisense_lexicon"
 
@@ -59,18 +58,18 @@ class CurationResponse(BaseModel):
     auto_index: bool
     processed_count: int
     indexed_count: int
-    curated_entries: List[KhmerLinguisticEntry]
-    errors: List[str] = Field(default_factory=list)
+    curated_entries: list[KhmerLinguisticEntry]
+    errors: list[str] = Field(default_factory=list)
 
 
-class TelemetryTopEnvelope(QueryResponseEnvelope[List[Dict[str, Any]]]):
+class TelemetryTopEnvelope(QueryResponseEnvelope[list[dict[str, Any]]]):
     """Concrete OpenAPI 3.1 envelope binding unresolved telemetry items as `data`."""
 
     outcome: QueryOutcome = Field(
         default=QueryOutcome.PERMITTED,
         description="Deterministic outcome for admin telemetry lookup",
     )
-    data: List[Dict[str, Any]] | None = Field(
+    data: list[dict[str, Any]] | None = Field(
         default=None,
         description="Top unresolved telemetry queries when outcome is 'permitted'",
     )
@@ -94,7 +93,10 @@ class CurationEnvelope(QueryResponseEnvelope[CurationResponse]):
     response_model=TelemetryTopEnvelope,
     responses={
         403: {"model": QueryResponseEnvelope, "description": "Admin operation refused"},
-        500: {"model": QueryResponseEnvelope, "description": "Telemetry retrieval failure"},
+        500: {
+            "model": QueryResponseEnvelope,
+            "description": "Telemetry retrieval failure",
+        },
     },
 )
 async def get_top_unresolved_telemetry(
@@ -112,9 +114,9 @@ async def get_top_unresolved_telemetry(
             data=items_list,
             error=None,
         )
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as e:
         logger.error(f"Failed retrieving unresolved telemetry: {e}")
-        raise RuntimeError(f"Failed retrieving unresolved telemetry: {str(e)}") from e
+        raise RuntimeError(f"Failed retrieving unresolved telemetry: {e!s}") from e
 
 
 @router.post(
@@ -133,7 +135,7 @@ async def curate_telemetry_batch(
     Triggers LLM Batch Curator for high-frequency unresolved search queries, validates schema,
     optionally upserts documents to Typesense and SQLite, and clears processed terms from telemetry queue.
     """
-    errors: List[str] = []
+    errors: list[str] = []
     indexed_count = 0
 
     try:
@@ -144,11 +146,11 @@ async def curate_telemetry_batch(
             reason=GuardRefusedReason.FORBIDDEN_OPERATION,
             status_code=status.HTTP_403_FORBIDDEN,
         ) from pe
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as e:
         logger.error(f"Batch evaluation failed: {e}")
-        raise RuntimeError(f"Batch evaluation failed: {str(e)}") from e
+        raise RuntimeError(f"Batch evaluation failed: {e!s}") from e
 
-    processed_terms: List[str] = []
+    processed_terms: list[str] = []
     for entry in curated_entries:
         processed_terms.append(entry.norm_root)
         if auto_index:
@@ -186,15 +188,19 @@ async def curate_telemetry_batch(
                                 entry.input_term,
                                 entry.norm_root,
                                 entry.definition_km,
-                                entry.pos if isinstance(entry.pos, str) else ", ".join(entry.pos),
+                                entry.pos
+                                if isinstance(entry.pos, str)
+                                else ", ".join(entry.pos),
                                 entry.register,
                             ),
                         )
                         conn.commit()
 
                 indexed_count += 1
-            except Exception as e:
-                err_msg = f"Failed indexing '{entry.norm_root}' into search indices: {e}"
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError) as e:
+                err_msg = (
+                    f"Failed indexing '{entry.norm_root}' into search indices: {e}"
+                )
                 logger.warning(f"[Admin Curation Notice] {err_msg}")
                 errors.append(err_msg)
 
@@ -202,7 +208,7 @@ async def curate_telemetry_batch(
     if processed_terms:
         try:
             await telemetry_manager.clear_processed_queries(processed_terms)
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, TypeError) as e:
             logger.warning(f"Failed clearing processed telemetry queue: {e}")
 
     curation_payload = CurationResponse(

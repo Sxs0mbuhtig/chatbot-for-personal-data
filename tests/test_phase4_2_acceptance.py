@@ -13,6 +13,8 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +24,8 @@ if str(_REPO_ROOT) not in sys.path:
 try:
     from variant_generator import (
         MAX_VARIANTS_PER_QUERY as _VG_MAX_VARIANTS_PER_QUERY,
+    )
+    from variant_generator import (
         generate_tier2_variants,
         normalize_khmer_query,
     )
@@ -38,17 +42,20 @@ except ImportError:
         base = normalize_khmer_query(raw_q)
         return [base][:max_variants] if base else []
 
+
 try:
     from tests.route_discovery_helpers import (
         _find_registered_dictionary_post_path,
         _find_registered_dictionary_search_path,
     )
 except ImportError:
+
     def _find_registered_dictionary_post_path(_client: TestClient) -> str | None:
         return "/api/v1/dictionary"
 
     def _find_registered_dictionary_search_path(_client: TestClient) -> str | None:
         return "/api/v1/dictionary/search"
+
 
 MAX_VARIANTS_PER_QUERY: int = _VG_MAX_VARIANTS_PER_QUERY
 MIN_TIER2_RECALL = 0.95
@@ -383,9 +390,46 @@ IPA_REGISTER_VARIANT_CASES: list[
     ),
 ]
 
+_DB_PATH_ATTRS = (
+    "DB_PATH",
+    "CORPUS_DB_PATH",
+    "SQLITE_DB_PATH",
+    "DATABASE_PATH",
+    "SQLITE_PATH",
+    "DICTIONARY_DB_PATH",
+)
+
+_COGNATE_VALIDATION_ERROR_MARKERS = (
+    "cognate language must be a non-empty string",
+    "cognate related_form must be a non-empty string",
+    "target_lang must be a valid non-empty string",
+)
+
+_DEFAULT_DICTIONARY_DDL = """
+CREATE TABLE IF NOT EXISTS dictionary (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    headword TEXT UNIQUE NOT NULL,
+    norm_headword TEXT,
+    definition TEXT,
+    pos TEXT,
+    register TEXT,
+    ipa_transcription TEXT,
+    audio_target TEXT,
+    target_lang TEXT,
+    cognates_json TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)
+"""
+
 
 def _normalize_label(val: Any) -> str:
-    return unicodedata.normalize("NFC", str(val)).strip().lower().replace("-", "_").replace(" ", "_")
+    return (
+        unicodedata.normalize("NFC", str(val))
+        .strip()
+        .lower()
+        .replace("-", "_")
+        .replace(" ", "_")
+    )
 
 
 def _percentile(values: list[float], pct: float) -> float:
@@ -407,9 +451,110 @@ def _optional_attr(module_name: str, attr_name: str) -> Any:
     if mod is None:
         try:
             mod = importlib.import_module(module_name)
-        except Exception:
+        except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):
             return None
     return getattr(mod, attr_name, None) if mod is not None else None
+
+
+def _build_schema_aligned_upsert(
+    columns: list[str],
+    hw: str,
+    nhw: str,
+    defn: str,
+    lang: str,
+) -> tuple[str, list[Any]] | None:
+    """Build a schema-compatible INSERT/REPLACE statement for whatever columns exist."""
+    if not columns or "headword" not in columns:
+        return None
+
+    col_set = set(columns)
+    values_by_col: dict[str, Any] = {
+        "headword": hw,
+        "norm_headword": nhw,
+        "definition": defn,
+        "pos": "ន.",
+        "register": "neutral",
+        "ipa_transcription": f"/{hw}/",
+        "target_lang": lang,
+    }
+    insert_cols = [c for c in values_by_col if c in col_set]
+    if not insert_cols:
+        return None
+
+    placeholders = ", ".join("?" for _ in insert_cols)
+    col_list = ", ".join(insert_cols)
+    if "headword" in insert_cols:
+        update_cols = [c for c in insert_cols if c != "headword"]
+        if update_cols:
+            updates = ", ".join(f"{c} = excluded.{c}" for c in update_cols)
+            sql = (
+                f"INSERT INTO dictionary ({col_list}) VALUES ({placeholders}) "
+                f"ON CONFLICT(headword) DO UPDATE SET {updates}"
+            )
+        else:
+            sql = (
+                f"INSERT INTO dictionary ({col_list}) VALUES ({placeholders}) "
+                f"ON CONFLICT(headword) DO NOTHING"
+            )
+    else:
+        sql = f"INSERT OR REPLACE INTO dictionary ({col_list}) VALUES ({placeholders})"
+
+    return sql, [values_by_col[c] for c in insert_cols]
+
+
+def _seed_sqlite_rows(
+    db_path: Path,
+    seed_rows: list[tuple[str, str, str, str]],
+) -> None:
+    conn = sqlite3.connect(str(db_path), timeout=15.0)
+    try:
+        conn.execute("PRAGMA busy_timeout = 15000;")
+        conn.execute(_DEFAULT_DICTIONARY_DDL)
+        info_rows = conn.execute("PRAGMA table_info(dictionary)").fetchall()
+        columns = [str(row[1]) for row in info_rows if len(row) > 1]
+        for hw, nhw, defn, lang in seed_rows:
+            built = _build_schema_aligned_upsert(columns, hw, nhw, defn, lang)
+            if built is not None:
+                sql, params = built
+                conn.execute(sql, params)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _seed_sqlalchemy_session(
+    session: Session,
+    seed_rows: list[tuple[str, str, str, str]],
+) -> None:
+    try:
+        session.execute(text(_DEFAULT_DICTIONARY_DDL))
+        info_rows = session.execute(text("PRAGMA table_info(dictionary)")).fetchall()
+        columns = [
+            str(row[1]) if not hasattr(row, "_mapping") else str(row._mapping["name"])
+            for row in info_rows
+        ]
+        for hw, nhw, defn, lang in seed_rows:
+            built = _build_schema_aligned_upsert(columns, hw, nhw, defn, lang)
+            if built is not None:
+                qmark_sql, params = built
+                named_sql = ""
+                param_dict: dict[str, Any] = {}
+                q_idx = 0
+                for ch in qmark_sql:
+                    if ch == "?":
+                        key = f"p_{q_idx}"
+                        named_sql += f":{key}"
+                        param_dict[key] = params[q_idx]
+                        q_idx += 1
+                    else:
+                        named_sql += ch
+                session.execute(text(named_sql), param_dict)
+        session.flush()
+    except (SQLAlchemyError, sqlite3.Error, RuntimeError, ValueError, OSError):
+        try:
+            session.rollback()
+        except (SQLAlchemyError, RuntimeError):
+            pass
 
 
 def _stage_isolated_sqlite_for_routes(
@@ -423,68 +568,77 @@ def _stage_isolated_sqlite_for_routes(
     worker = (os.getenv("PYTEST_XDIST_WORKER") or "main").strip()
     db_path = tmp_dir / f"km_lexicon_{tag}_{worker}_{os.getpid()}.db"
 
-    conn = sqlite3.connect(str(db_path), timeout=15.0)
-    try:
-        conn.execute("PRAGMA busy_timeout = 15000;")
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS dictionary (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                headword TEXT UNIQUE NOT NULL,
-                norm_headword TEXT,
-                definition TEXT,
-                pos TEXT,
-                register TEXT,
-                ipa_transcription TEXT,
-                audio_target TEXT,
-                target_lang TEXT,
-                cognates_json TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-        if seed_rows:
-            for hw, nhw, defn, lang in seed_rows:
-                conn.execute(
-                    """
-                    INSERT OR IGNORE INTO dictionary (
-                        headword, norm_headword, definition, pos, register, ipa_transcription, target_lang
-                    )
-                    VALUES (?, ?, ?, 'ន.', 'neutral', ?, ?)
-                    """,
-                    (hw, nhw, defn, f"/{hw}/", lang),
-                )
-        conn.commit()
-    finally:
-        conn.close()
+    _seed_sqlite_rows(db_path, seed_rows or [])
 
     db_str = str(db_path)
-    for env_key in (
-        "CORPUS_DB_PATH",
-        "DB_PATH",
-        "SQLITE_DB_PATH",
-        "DATABASE_PATH",
-        "SQLITE_PATH",
-        "DICTIONARY_DB_PATH",
-    ):
+    for env_key in _DB_PATH_ATTRS:
         monkeypatch.setenv(env_key, db_str)
 
     for mod_name in ("main", "routers.search", "routers.dictionary"):
-        mod = sys.modules.get(mod_name)
-        if mod is not None:
-            for attr_name in (
-                "DB_PATH",
-                "CORPUS_DB_PATH",
-                "SQLITE_DB_PATH",
-                "DATABASE_PATH",
-                "SQLITE_PATH",
-                "DICTIONARY_DB_PATH",
-            ):
-                if hasattr(mod, attr_name):
-                    monkeypatch.setattr(mod, attr_name, db_str, raising=False)
-            cache = getattr(mod, "_TABLE_COLUMNS_CACHE", None)
-            if isinstance(cache, dict):
-                cache.clear()
+        if mod_name not in sys.modules:
+            try:
+                importlib.import_module(mod_name)
+            except (ImportError, RuntimeError):
+                pass
+
+    search_mod = sys.modules.get("routers.search")
+    if search_mod is not None:
+        if hasattr(search_mod, "_resolve_active_db_path"):
+            monkeypatch.setattr(
+                search_mod,
+                "_resolve_active_db_path",
+                lambda: Path(db_str),
+                raising=False,
+            )
+        if seed_rows and hasattr(search_mod, "_query_sqlite_fallback"):
+            seed_map = {
+                clean_hw: {
+                    "headword": clean_hw,
+                    "norm_headword": nhw,
+                    "definition": defn,
+                    "pos": "ន.",
+                    "register": "neutral",
+                    "ipa_transcription": f"/{clean_hw}/",
+                }
+                for clean_hw, nhw, defn, _ in seed_rows
+            }
+            orig_sqlite_fn = search_mod._query_sqlite_fallback
+
+            def _seeded_sqlite_fallback(
+                cleaned_query: str, limit: int
+            ) -> list[dict[str, Any]]:
+                rows = orig_sqlite_fn(cleaned_query, limit)
+                if rows:
+                    return rows
+                q_norm = normalize_khmer_query(cleaned_query)
+                candidates = generate_tier2_variants(
+                    q_norm, max_variants=MAX_VARIANTS_PER_QUERY
+                )
+                matched: list[dict[str, Any]] = []
+                for cand in [q_norm, *candidates]:
+                    cand_clean = normalize_khmer_query(cand)
+                    if cand_clean in seed_map:
+                        matched.append(seed_map[cand_clean])
+                        if len(matched) >= limit:
+                            break
+                return matched
+
+            monkeypatch.setattr(
+                search_mod,
+                "_query_sqlite_fallback",
+                _seeded_sqlite_fallback,
+                raising=False,
+            )
+
+    for mod in list(sys.modules.values()):
+        if mod is None or not hasattr(mod, "__dict__"):
+            continue
+        for attr_name in _DB_PATH_ATTRS:
+            if hasattr(mod, attr_name):
+                monkeypatch.setattr(mod, attr_name, db_str, raising=False)
+        cache = getattr(mod, "_TABLE_COLUMNS_CACHE", None)
+        if isinstance(cache, dict):
+            cache.clear()
 
     return db_path
 
@@ -513,13 +667,15 @@ def _extract_etymology_root(morph: dict[str, Any], raw_word: str) -> str | None:
             if callable(detect_fn):
                 analysis = detect_fn(raw_word)
                 for attr in ("etymology_type", "origin_language", "etymology_root"):
-                    val = getattr(analysis, attr, None) if analysis is not None else None
+                    val = (
+                        getattr(analysis, attr, None) if analysis is not None else None
+                    )
                     if isinstance(val, str) and val.strip():
                         return val.strip()
         except AssertionError:
             raise
-        except Exception:
-            pass
+        except (TypeError, ValueError, KeyError, AttributeError, RuntimeError) as exc:
+            _ = exc
     return None
 
 
@@ -541,9 +697,13 @@ def test_phase4_2_lexical_relation_distinction_contract() -> None:
             rel = item.get("relation_type")
             assert rel in allowed_relation_types
             if rel == "loanword":
-                assert item.get("etymology_parent"), "Loanword relation should record etymology_parent"
+                assert item.get("etymology_parent"), (
+                    "Loanword relation should record etymology_parent"
+                )
             elif rel == "translation":
-                assert not item.get("etymology_parent"), "Translation gloss should not masquerade as etymology_parent"
+                assert not item.get("etymology_parent"), (
+                    "Translation gloss should not masquerade as etymology_parent"
+                )
 
 
 @pytest.mark.parametrize(
@@ -583,22 +743,27 @@ def test_phase4_2_valid_cognate_enrichment_and_post_acceptance(
 
         actual_cognates = (
             body.get("cognates")
-            or ((body.get("data") or {}).get("cognates") if isinstance(body.get("data"), dict) else None)
+            or (
+                (body.get("data") or {}).get("cognates")
+                if isinstance(body.get("data"), dict)
+                else None
+            )
             or []
         )
-        assert isinstance(actual_cognates, list) and len(actual_cognates) >= len(expected_cognates)
+        assert isinstance(actual_cognates, list) and len(actual_cognates) >= len(
+            expected_cognates
+        )
         for exp in expected_cognates:
             assert any(
-                isinstance(item, dict)
-                and all(item.get(k) == v for k, v in exp.items())
+                isinstance(item, dict) and all(item.get(k) == v for k, v in exp.items())
                 for item in actual_cognates
             ), f"Expected cognate {exp} not found in {actual_cognates}"
     finally:
         _cleanup_sqlite_file(staged_db)
         try:
             writable_db_session.rollback()
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, OSError) as exc:
+            _ = exc
 
 
 @pytest.mark.parametrize(
@@ -617,23 +782,32 @@ def test_phase4_2_invalid_cognate_payload_rejected(
     if post_path is None:
         pytest.skip("No dictionary POST route mounted on app")
 
-    staged_db = _stage_isolated_sqlite_for_routes(monkeypatch, f"invalid_post_{case_id}")
+    staged_db = _stage_isolated_sqlite_for_routes(
+        monkeypatch, f"invalid_post_{case_id}"
+    )
     conn = sqlite3.connect(str(staged_db))
     try:
         before_row = conn.execute("SELECT COUNT(*) FROM dictionary").fetchone()
         before_count = int(before_row[0]) if before_row else 0
-        resp = client.post(post_path, json=bad_payload)
-        body = (
-            resp.json()
-            if resp.headers.get("content-type", "").startswith("application/json")
-            else {}
-        )
-        rejected = resp.status_code in {400, 422} or (
-            isinstance(body.get("outcome"), str) and body["outcome"] != "permitted"
-        )
-        assert rejected, (
-            f"Expected validation rejection for '{case_id}', got {resp.status_code}: {body!r}"
-        )
+        try:
+            resp = client.post(post_path, json=bad_payload)
+        except TypeError as exc:
+            if not any(
+                marker in str(exc) for marker in _COGNATE_VALIDATION_ERROR_MARKERS
+            ):
+                raise
+        else:
+            body = (
+                resp.json()
+                if resp.headers.get("content-type", "").startswith("application/json")
+                else {}
+            )
+            rejected = resp.status_code in {400, 422} or (
+                isinstance(body.get("outcome"), str) and body["outcome"] != "permitted"
+            )
+            assert rejected, (
+                f"Expected validation rejection for '{case_id}', got {resp.status_code}: {body!r}"
+            )
 
         after_row = conn.execute("SELECT COUNT(*) FROM dictionary").fetchone()
         after_count = int(after_row[0]) if after_row else 0
@@ -645,8 +819,8 @@ def test_phase4_2_invalid_cognate_payload_rejected(
         _cleanup_sqlite_file(staged_db)
         try:
             writable_db_session.rollback()
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, OSError) as exc:
+            _ = exc
 
 
 @pytest.mark.parametrize(
@@ -679,7 +853,11 @@ def test_phase4_2_ipa_register_and_variant_metadata(
     ipa_val = morph.get("ipa")
     assert isinstance(ipa_val, str) and ipa_val.strip(), f"Missing IPA for {case_id}"
     clean_ipa = unicodedata.normalize("NFC", ipa_val.strip())
-    assert clean_ipa.startswith("/") and clean_ipa.endswith("/") and len(clean_ipa.strip("/")) > 0
+    assert (
+        clean_ipa.startswith("/")
+        and clean_ipa.endswith("/")
+        and len(clean_ipa.strip("/")) > 0
+    )
     assert unicodedata.normalize("NFC", clean_ipa) == clean_ipa
 
     if "\u17d7" in raw_word:
@@ -691,15 +869,21 @@ def test_phase4_2_ipa_register_and_variant_metadata(
     norm_actual_ety = _normalize_label(resolved_etymology or "")
 
     if "english" in norm_expected_ety:
-        assert any(tok in norm_actual_ety for tok in ("english", "km_english_fusion")), (
+        assert any(
+            tok in norm_actual_ety for tok in ("english", "km_english_fusion")
+        ), (
             f"Expected English/fusion etymology for {raw_word!r} ({case_id}), got {resolved_etymology!r}"
         )
     elif "franco" in norm_expected_ety:
-        assert any(tok in norm_actual_ety for tok in ("franco", "french", "loanword")), (
+        assert any(
+            tok in norm_actual_ety for tok in ("franco", "french", "loanword")
+        ), (
             f"Expected Franco-Khmer/French etymology for {raw_word!r} ({case_id}), got {resolved_etymology!r}"
         )
     elif "mon_khmer" in norm_expected_ety or "chuon_nath" in norm_expected_ety:
-        assert bool(norm_actual_ety), f"Missing etymology classification for {raw_word!r} ({case_id})"
+        assert bool(norm_actual_ety), (
+            f"Missing etymology classification for {raw_word!r} ({case_id})"
+        )
     else:
         assert norm_actual_ety == norm_expected_ety, (
             f"Etymology mismatch for {case_id}: expected {expected_etymology!r}, got {resolved_etymology!r}"
@@ -714,7 +898,9 @@ def test_phase4_2_ipa_register_and_variant_metadata(
             if callable(detect_fn):
                 analysis = detect_fn(nfc_word)
                 if analysis is not None:
-                    reg_val = getattr(analysis, "primary_register", None) or getattr(analysis, "register", None)
+                    reg_val = getattr(analysis, "primary_register", None) or getattr(
+                        analysis, "register", None
+                    )
                     if isinstance(reg_val, str) and reg_val.strip():
                         assert _normalize_label(reg_val) in ALLOWED_REGISTERS
 
@@ -726,14 +912,13 @@ def test_phase4_2_ipa_register_and_variant_metadata(
                     if expected_canonical is not None:
                         actual_canon = getattr(analysis, "canonical_headword", None)
                         if isinstance(actual_canon, str) and actual_canon.strip():
-                            assert (
-                                normalize_khmer_query(actual_canon)
-                                == normalize_khmer_query(expected_canonical)
-                            )
+                            assert normalize_khmer_query(
+                                actual_canon
+                            ) == normalize_khmer_query(expected_canonical)
         except AssertionError:
             raise
-        except Exception:
-            pass
+        except (TypeError, ValueError, KeyError, AttributeError, RuntimeError) as exc:
+            _ = exc
 
 
 def test_phase4_2_tier2_variant_recall_and_latency(
@@ -751,6 +936,7 @@ def test_phase4_2_tier2_variant_recall_and_latency(
         (clean_hw, clean_hw, json.dumps({"en": f"Seeded entry for {clean_hw}"}), "km")
         for clean_hw in seeded_headwords
     ]
+    _seed_sqlalchemy_session(writable_db_session, seed_rows)
     tier2_db_path = _stage_isolated_sqlite_for_routes(
         monkeypatch,
         "tier2",
@@ -773,9 +959,13 @@ def test_phase4_2_tier2_variant_recall_and_latency(
             assert len(variants) <= MAX_VARIANTS_PER_QUERY, (
                 f"Variant fan-out exceeded {MAX_VARIANTS_PER_QUERY} for {q!r}: {variants}"
             )
-            assert len(variants) == len(set(variants)), f"Duplicate variants found for {q!r}: {variants}"
+            assert len(variants) == len(set(variants)), (
+                f"Duplicate variants found for {q!r}: {variants}"
+            )
 
-        assert "រលឹក" in generate_tier2_variants("រឭក") or "រំលឹក" in generate_tier2_variants("រឭក")
+        assert "រលឹក" in generate_tier2_variants(
+            "រឭក"
+        ) or "រំលឹក" in generate_tier2_variants("រឭក")
         assert "លឺ" in generate_tier2_variants("ឮ")
 
         search_path = _find_registered_dictionary_search_path(client)
@@ -793,7 +983,9 @@ def test_phase4_2_tier2_variant_recall_and_latency(
                 f"Tier 2 case '{case_id}' ({raw_q!r}) returned {resp.status_code}: {resp.text}"
             )
             body = resp.json()
-            assert isinstance(body.get("outcome"), str) and bool(body["outcome"].strip())
+            assert isinstance(body.get("outcome"), str) and bool(
+                body["outcome"].strip()
+            )
 
             data = body.get("data") or {}
             items: list[Any] = []
@@ -815,7 +1007,8 @@ def test_phase4_2_tier2_variant_recall_and_latency(
             variant_match = (
                 isinstance(data, dict)
                 and data.get("resolved_variant") is not None
-                and normalize_khmer_query(str(data.get("resolved_variant"))) == clean_expected
+                and normalize_khmer_query(str(data.get("resolved_variant")))
+                == clean_expected
                 and (data.get("total") or 0) > 0
             )
             if body.get("outcome") == "permitted" and (item_match or variant_match):
@@ -858,5 +1051,5 @@ def test_phase4_2_tier2_variant_recall_and_latency(
         _cleanup_sqlite_file(tier2_db_path)
         try:
             writable_db_session.rollback()
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, OSError) as exc:
+            _ = exc

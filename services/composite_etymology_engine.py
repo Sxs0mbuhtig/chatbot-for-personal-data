@@ -1,8 +1,8 @@
+import os
 import re
 import sqlite3
-import os
-from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from khmer_normalizer import clean_khmer_text, extract_echo_roots
 
@@ -71,10 +71,10 @@ DERIVATIONAL_AFFIXES = {
 
 class MorphologicalBreakdown(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
-    prefix: Optional[str] = None
+    prefix: str | None = None
     root: str
-    suffix: Optional[str] = None
-    infix_markers: List[str] = Field(default_factory=list)
+    suffix: str | None = None
+    infix_markers: list[str] = Field(default_factory=list)
 
 
 class ComponentBreakdown(BaseModel):
@@ -83,10 +83,10 @@ class ComponentBreakdown(BaseModel):
     is_in_dictionary: bool = Field(
         False, description="Whether component exists in local dictionary"
     )
-    definition: Optional[str] = Field(
+    definition: str | None = Field(
         None, description="Definition of constituent component if matched"
     )
-    morphology: Optional[MorphologicalBreakdown] = None
+    morphology: MorphologicalBreakdown | None = None
 
 
 class LoanwordEtymology(BaseModel):
@@ -99,7 +99,7 @@ class LoanwordEtymology(BaseModel):
         ..., description="Human-readable origin language label"
     )
     confidence: float = Field(..., ge=0.0, le=1.0)
-    evidence_markers: List[str] = Field(default_factory=list)
+    evidence_markers: list[str] = Field(default_factory=list)
 
 
 class OrthographicAlignmentNotes(BaseModel):
@@ -107,7 +107,7 @@ class OrthographicAlignmentNotes(BaseModel):
     chuon_nath_standard: str = Field(
         ..., description="Chuon Nath standard form or commentary"
     )
-    vannsak_reform_variant: Optional[str] = Field(
+    vannsak_reform_variant: str | None = Field(
         None, description="Post-reform Keng Vannsak simplified variant if applicable"
     )
     modern_colloquial_usage: str = Field(..., description="Modern usage notes")
@@ -125,10 +125,10 @@ class CompositeEtymologyResult(BaseModel):
         "endocentric",
         description="endocentric (head-modifier) or exocentric (bahuvrihi/idiomatic)",
     )
-    head_component: Optional[str] = Field(
+    head_component: str | None = Field(
         None, description="Grammatical head of the compound"
     )
-    components: List[ComponentBreakdown] = Field(default_factory=list)
+    components: list[ComponentBreakdown] = Field(default_factory=list)
     etymology: LoanwordEtymology
     orthographic_notes: OrthographicAlignmentNotes
 
@@ -222,7 +222,7 @@ class KhmerCompositeEtymologyEngine:
     def get_domain_label(self, domain_key: str) -> str:
         return DOMAIN_LABELS.get(domain_key, DOMAIN_LABELS["general"])
 
-    def _check_db_exact(self, term: str) -> Optional[str]:
+    def _check_db_exact(self, term: str) -> str | None:
         if not os.path.exists(self.db_path) or not term:
             return None
         conn = None
@@ -241,17 +241,17 @@ class KhmerCompositeEtymologyEngine:
             if row and row[0]:
                 return row[0].strip()
             return None
-        except Exception:
+        except (OSError, RuntimeError, ValueError, TypeError):
             return None
         finally:
             if conn:
                 conn.close()
 
-    def _split_into_graphemes(self, text: str) -> List[str]:
+    def _split_into_graphemes(self, text: str) -> list[str]:
         pattern = r"\u17d7|[\u1780-\u17b3][\u17c9\u17ca]?(?:\u17d2[\u1780-\u17b3])*(?:[\u17b6-\u17c5])*(?:[\u17c6-\u17d3])*|[^\u1780-\u17b3]"
         return [c for c in re.findall(pattern, text) if c.strip()]
 
-    def segment_bimm(self, text: str, max_word_graphemes: int = 6) -> List[str]:
+    def segment_bimm(self, text: str, max_word_graphemes: int = 6) -> list[str]:
         clean = clean_khmer_text(text)
         if not clean:
             return []
@@ -320,12 +320,12 @@ class KhmerCompositeEtymologyEngine:
 
         return MorphologicalBreakdown(prefix=prefix, root=root, suffix=suffix)
 
-    def decompose_composite(self, term: str) -> List[ComponentBreakdown]:
+    def decompose_composite(self, term: str) -> list[ComponentBreakdown]:
         clean = clean_khmer_text(term)
         echo_roots = extract_echo_roots(clean)
         roots = echo_roots if len(echo_roots) > 1 else self.segment_bimm(clean)
 
-        components: List[ComponentBreakdown] = []
+        components: list[ComponentBreakdown] = []
         for r in roots:
             d = self._check_db_exact(r)
             morph = self.analyze_morphology(r)
@@ -371,8 +371,8 @@ class KhmerCompositeEtymologyEngine:
         )
 
     def classify_compound_structure(
-        self, components: List[ComponentBreakdown]
-    ) -> tuple[str, Optional[str]]:
+        self, components: list[ComponentBreakdown]
+    ) -> tuple[str, str | None]:
         """Classifies whether the compound is endocentric (head noun first or last) and identifies the head."""
         if len(components) <= 1:
             return "simple", components[0].component if components else None
@@ -393,13 +393,9 @@ class KhmerCompositeEtymologyEngine:
             modern = "ប្រើប្រាស់ក្នុងភាសាផ្លូវការ រដ្ឋបាល និងអក្សរសាស្ត្រ"
             notes = "ប្រៀបធៀប៖ វចនានុក្រម ជួន ណាត រក្សាទម្រង់ដើមបាលី-សំស្ក្រឹត ឯចលនា កេង វ៉ាន់សាក់ សម្រួលតាមសូរសំឡេងអាន។"
         elif eclass in ("french", "english"):
-            cn_std = (
-                f"ពាក្យកម្ចីបច្ចឹមប្រទេស «{clean}» មិនមានក្នុងវចនានុក្រមជួនណាត ១៩៦៧"
-            )
+            cn_std = f"ពាក្យកម្ចីបច្ចឹមប្រទេស «{clean}» មិនមានក្នុងវចនានុក្រមជួនណាត ១៩៦៧"
             vannsak = None
-            modern = (
-                "ពាក្យកម្ចីប្រើប្រាស់ទូលំទូលាយក្នុងបច្ចេកវិទ្យា និងជីវភាពប្រចាំថ្ងៃ"
-            )
+            modern = "ពាក្យកម្ចីប្រើប្រាស់ទូលំទូលាយក្នុងបច្ចេកវិទ្យា និងជីវភាពប្រចាំថ្ងៃ"
             notes = f"ពាក្យ «{clean}» ជាពាក្យកម្ចីពី {etymology.origin_language_label} ដែលត្រូវបានកត់ត្រាក្នុងវចនានុក្រមទំនើប។"
         else:
             cn_std = f"អក្ខរាវិរុទ្ធផ្លូវការតាមវចនានុក្រម ជួន ណាត «{clean}»"

@@ -130,7 +130,9 @@ def _build_test_app(
     return app
 
 
-def test_sandbox_hits_429_while_developer_and_academic_continue_succeeding(clock: FakeClock) -> None:
+def test_sandbox_hits_429_while_developer_and_academic_continue_succeeding(
+    clock: FakeClock,
+) -> None:
     clock.now = 700.0
     app = _build_test_app(
         clock=clock,
@@ -249,7 +251,9 @@ def test_burst_limit_vs_sustained_limit_triggers_and_recovery(clock: FakeClock) 
         assert r7.headers["X-RateLimit-Tier"] == "sandbox"
 
 
-def test_bearer_tokens_and_api_keys_resolve_tiers_and_isolate_buckets(clock: FakeClock) -> None:
+def test_bearer_tokens_and_api_keys_resolve_tiers_and_isolate_buckets(
+    clock: FakeClock,
+) -> None:
     clock.now = 200.0
     app = _build_test_app(clock=clock)
 
@@ -299,13 +303,17 @@ def test_x_client_tier_header_ignored_by_default_and_honored_only_when_enabled(
 
     strict_app = _build_test_app(clock=clock, allow_tier_header_override=False)
     with TestClient(strict_app, client=("198.51.100.30", 50000)) as strict_client:
-        resp = strict_client.get("/api/v1/query", headers={"X-Client-Tier": "developer"})
+        resp = strict_client.get(
+            "/api/v1/query", headers={"X-Client-Tier": "developer"}
+        )
         assert resp.status_code == 200
         assert resp.headers["X-RateLimit-Tier"] == "sandbox"
 
     override_app = _build_test_app(clock=clock, allow_tier_header_override=True)
     with TestClient(override_app, client=("198.51.100.30", 50000)) as override_client:
-        resp_override = override_client.get("/api/v1/query", headers={"X-Client-Tier": "academic"})
+        resp_override = override_client.get(
+            "/api/v1/query", headers={"X-Client-Tier": "academic"}
+        )
         assert resp_override.status_code == 200
         assert resp_override.headers["X-RateLimit-Tier"] == "academic"
 
@@ -316,33 +324,47 @@ def test_trusted_proxy_forwarding_vs_untrusted_peer_spoofing(clock: FakeClock) -
 
     with TestClient(app, client=("127.0.0.1", 50000)) as trusted_client:
         assert (
-            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}).status_code
+            trusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}
+            ).status_code
             == 200
         )
         assert (
-            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}).status_code
+            trusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}
+            ).status_code
             == 200
         )
         assert (
-            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}).status_code
+            trusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "203.0.113.1"}
+            ).status_code
             == 429
         )
         assert (
-            trusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "203.0.113.2"}).status_code
+            trusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "203.0.113.2"}
+            ).status_code
             == 200
         )
 
     with TestClient(app, client=("198.51.100.99", 50000)) as untrusted_client:
         assert (
-            untrusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "10.0.0.1"}).status_code
+            untrusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "10.0.0.1"}
+            ).status_code
             == 200
         )
         assert (
-            untrusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "10.0.0.2"}).status_code
+            untrusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "10.0.0.2"}
+            ).status_code
             == 200
         )
         assert (
-            untrusted_client.get("/api/v1/query", headers={"X-Forwarded-For": "10.0.0.3"}).status_code
+            untrusted_client.get(
+                "/api/v1/query", headers={"X-Forwarded-For": "10.0.0.3"}
+            ).status_code
             == 429
         )
 

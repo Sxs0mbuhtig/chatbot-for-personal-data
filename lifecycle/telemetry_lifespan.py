@@ -7,7 +7,7 @@ import os
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any
 
 from fastapi import FastAPI
 
@@ -17,10 +17,10 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_SHUTDOWN_LOG_PATH = ROOT_DIR / "logs" / "runtime_trace_logs_shutdown.json"
 
 # Fallback buffer when no shared/app-state trace buffer is provided
-CAPTURED_TRACE_LOGS: List[dict[str, Any]] = []
+CAPTURED_TRACE_LOGS: list[dict[str, Any]] = []
 
 
-def _resolve_trace_buffer(app: FastAPI) -> List[dict[str, Any]]:
+def _resolve_trace_buffer(app: FastAPI) -> list[dict[str, Any]]:
     """Prefer app.state / main trace buffer if present so live wiretapper logs aren't missed."""
     state_logs = getattr(app.state, "captured_trace_logs", None)
     if isinstance(state_logs, list):
@@ -29,15 +29,18 @@ def _resolve_trace_buffer(app: FastAPI) -> List[dict[str, Any]]:
     main_mod = globals().get("main")
     if main_mod is None:
         import sys
+
         main_mod = sys.modules.get("main")
 
-    if main_mod is not None and isinstance(getattr(main_mod, "CAPTURED_TRACE_LOGS", None), list):
+    if main_mod is not None and isinstance(
+        getattr(main_mod, "CAPTURED_TRACE_LOGS", None), list
+    ):
         return main_mod.CAPTURED_TRACE_LOGS
 
     return CAPTURED_TRACE_LOGS
 
 
-def _resolve_output_path(custom_path: Optional[Path] = None) -> Path:
+def _resolve_output_path(custom_path: Path | None = None) -> Path:
     if custom_path is not None:
         return custom_path
     env_path = (os.getenv("TELEMETRY_SHUTDOWN_LOG_PATH") or "").strip()
@@ -47,7 +50,7 @@ def _resolve_output_path(custom_path: Optional[Path] = None) -> Path:
     return DEFAULT_SHUTDOWN_LOG_PATH
 
 
-def _write_json_atomic(target_path: Path, payload: List[dict[str, Any]]) -> Path:
+def _write_json_atomic(target_path: Path, payload: list[dict[str, Any]]) -> Path:
     target_path.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(payload, indent=2, ensure_ascii=False, default=str)
 
@@ -74,8 +77,8 @@ def _write_json_atomic(target_path: Path, payload: List[dict[str, Any]]) -> Path
 
 
 async def flush_trace_logs(
-    records: List[dict[str, Any]],
-    output_path: Optional[Path] = None,
+    records: list[dict[str, Any]],
+    output_path: Path | None = None,
 ) -> Path:
     """Asynchronously persist captured runtime trace logs to disk atomically."""
     resolved_path = _resolve_output_path(output_path)
@@ -92,7 +95,9 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        logger.info("FastAPI application shutting down. Flushing runtime trace logs to disk...")
+        logger.info(
+            "FastAPI application shutting down. Flushing runtime trace logs to disk..."
+        )
         try:
             written_path = await flush_trace_logs(trace_buffer)
             logger.info(
@@ -100,8 +105,8 @@ async def lifespan(app: FastAPI):
                 len(trace_buffer),
                 written_path.resolve(),
             )
-        except Exception as exc:
-            logger.error("Failed to flush trace logs during shutdown: %s", exc, exc_info=True)
+        except Exception:
+            logger.exception("Failed to flush trace logs during shutdown")
 
 
 # Standalone FastAPI instance for direct lifecycle/telemetry checks

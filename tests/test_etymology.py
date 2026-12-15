@@ -14,7 +14,11 @@ def _unwrap_payload(payload: Any) -> Any:
     """Unwrap response envelopes such as {'data': {...}} while remaining idempotent."""
     current = payload
     for _ in range(4):
-        if isinstance(current, dict) and "data" in current and current["data"] is not None:
+        if (
+            isinstance(current, dict)
+            and "data" in current
+            and current["data"] is not None
+        ):
             current = current["data"]
         else:
             break
@@ -184,7 +188,11 @@ def test_get_etymology_lineage_recursive(client):
     lineage_res = client.get("/api/v1/etymology/lineage/2")
     assert lineage_res.status_code == 200
     unwrapped_lineage = _unwrap_payload(lineage_res.json())
-    nodes = unwrapped_lineage["nodes"] if isinstance(unwrapped_lineage, dict) and "nodes" in unwrapped_lineage else unwrapped_lineage
+    nodes = (
+        unwrapped_lineage["nodes"]
+        if isinstance(unwrapped_lineage, dict) and "nodes" in unwrapped_lineage
+        else unwrapped_lineage
+    )
 
     assert isinstance(nodes, list)
     assert len(nodes) >= 2

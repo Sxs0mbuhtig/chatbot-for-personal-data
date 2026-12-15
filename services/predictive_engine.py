@@ -1,15 +1,13 @@
+import os
 import re
 import sqlite3
-import os
-from typing import List, Dict, Any, Optional
-from pydantic import BaseModel, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from khmer_normalizer import (
     clean_khmer_text,
-    count_khmer_graphemes,
-    get_independent_vowel_variants,
 )
-from services.expressive_engine import expressive_engine, ALTERNATION_SETS
+from services.expressive_engine import expressive_engine
 
 DB_PATH = "chuon_nath_fts.db"
 
@@ -27,7 +25,7 @@ class KhmerPredictiveEngine:
     def __init__(self, db_path: str = DB_PATH):
         self.db_path = db_path
 
-    def _query_prefix_matches(self, root: str, limit: int = 15) -> List[str]:
+    def _query_prefix_matches(self, root: str, limit: int = 15) -> list[str]:
         if not os.path.exists(self.db_path) or not root:
             return []
         conn = None
@@ -46,7 +44,7 @@ class KhmerPredictiveEngine:
             )
             rows = cursor.fetchall()
             return [r[0] for r in rows]
-        except Exception:
+        except (OSError, RuntimeError, ValueError, TypeError):
             return []
         finally:
             if conn:
@@ -76,12 +74,12 @@ class KhmerPredictiveEngine:
 
     def generate_suggestions(
         self, query: str, max_candidates: int = 10
-    ) -> List[CandidateSuggestion]:
+    ) -> list[CandidateSuggestion]:
         clean = clean_khmer_text(query)
         if not clean:
             return []
 
-        candidates_map: Dict[str, CandidateSuggestion] = {}
+        candidates_map: dict[str, CandidateSuggestion] = {}
 
         # 1. Phonetic variant expansion (L/R/ឡ, shifters ៉/៊, independent vowels)
         phonetic_vars = expressive_engine.generate_phonetic_variants(

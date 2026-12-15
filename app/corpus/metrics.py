@@ -1,9 +1,8 @@
-import asyncio
-import time
 import logging
+from pathlib import Path
+
 import aiosqlite
 import typesense
-from pathlib import Path
 
 logger = logging.getLogger("km_lexicon.metrics")
 
@@ -37,18 +36,20 @@ class CorpusQueueMetrics:
         if not Path(self.db_path).exists():
             return {"pending": 0, "sanitized": 0, "indexed": 0, "dead_letter": 0}
 
-        async with aiosqlite.connect(self.db_path) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(self.db_path) as db,
+            db.execute(
                 "SELECT status, COUNT(*) FROM articles GROUP BY status"
-            ) as cursor:
-                rows = await cursor.fetchall()
-                depths = {row[0]: row[1] for row in rows}
-                return {
-                    "pending": depths.get("pending", 0),
-                    "sanitized": depths.get("sanitized", 0),
-                    "indexed": depths.get("indexed", 0),
-                    "dead_letter": depths.get("dead_letter", 0),
-                }
+            ) as cursor,
+        ):
+            rows = await cursor.fetchall()
+            depths = {row[0]: row[1] for row in rows}
+            return {
+                "pending": depths.get("pending", 0),
+                "sanitized": depths.get("sanitized", 0),
+                "indexed": depths.get("indexed", 0),
+                "dead_letter": depths.get("dead_letter", 0),
+            }
 
     async def export_prometheus_metrics(self) -> str:
         """Export metrics in Prometheus exposition text format."""
@@ -66,10 +67,10 @@ class CorpusQueueMetrics:
             f'corpus_queue_depth{{status="dead_letter"}} {depths["dead_letter"]}',
             "# HELP corpus_tasks_processed_total Total successfully indexed documents",
             "# TYPE corpus_tasks_processed_total counter",
-            f'corpus_tasks_processed_total {self.counters["processed_total"]}',
+            f"corpus_tasks_processed_total {self.counters['processed_total']}",
             "# HELP corpus_tasks_failed_total Total failed documents routed to DLQ",
             "# TYPE corpus_tasks_failed_total counter",
-            f'corpus_tasks_failed_total {self.counters["failed_total"]}',
+            f"corpus_tasks_failed_total {self.counters['failed_total']}",
             "# HELP corpus_task_duration_seconds Average processing duration",
             "# TYPE corpus_task_duration_seconds gauge",
             f"corpus_task_duration_seconds {avg_latency:.4f}",
@@ -80,7 +81,9 @@ class CorpusQueueMetrics:
 class HealthChecker:
     """Performs liveness and readiness probes against database and search backends."""
 
-    def __init__(self, db_path: str = "km_lexicon.db", ts_client: typesense.Client | None = None):
+    def __init__(
+        self, db_path: str = "km_lexicon.db", ts_client: typesense.Client | None = None
+    ):
         self.db_path = db_path
         self.ts_client = ts_client
 
@@ -88,11 +91,13 @@ class HealthChecker:
         try:
             if not Path(self.db_path).exists():
                 return False
-            async with aiosqlite.connect(self.db_path) as db:
-                async with db.execute("SELECT 1") as cursor:
-                    await cursor.fetchone()
+            async with (
+                aiosqlite.connect(self.db_path) as db,
+                db.execute("SELECT 1") as cursor,
+            ):
+                await cursor.fetchone()
             return True
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError) as e:
             logger.error(f"SQLite health check failed: {e}")
             return False
 
@@ -103,7 +108,7 @@ class HealthChecker:
             # Typesense health endpoint check
             health = self.ts_client.operations.is_healthy()
             return health
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, TypeError) as e:
             logger.error(f"Typesense health check failed: {e}")
             return False
 

@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from tests.route_discovery_helpers import _find_registered_dictionary_search_path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
 from conftest import (
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,
 )
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from tests.route_discovery_helpers import _find_registered_dictionary_search_path
 
 DICTIONARY_SEARCH_PATHS: tuple[str, ...] = (
     "/api/v1/dictionary/search",
@@ -27,6 +27,7 @@ UNSAFE_OR_MALFORMED_QUERIES: list[tuple[str, str]] = [
     ("control_chars", "computer\r\n\x07"),
     ("excessive_length", "a" * 2048),
 ]
+
 
 @pytest.mark.parametrize(
     ("case_label", "bad_query"),

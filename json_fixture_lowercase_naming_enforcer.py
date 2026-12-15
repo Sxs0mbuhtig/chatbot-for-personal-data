@@ -1,9 +1,12 @@
 from __future__ import annotations
-from json_fixture_extension_check import assert_lowercase_json_extension as _canon_assert_lowercase_json_extension
 
 from pathlib import Path
 
 import pytest
+
+from json_fixture_extension_check import (
+    assert_lowercase_json_extension as _canon_assert_lowercase_json_extension,
+)
 
 INVALID_EXTENSION_FILENAMES: list[tuple[str, str]] = [
     ("upper_json", "permitted-cognates.JSON"),

@@ -1,5 +1,7 @@
 from logging.config import fileConfig
+
 from sqlalchemy import engine_from_config, pool
+
 from alembic import context
 
 # Guard: If imported by pytest or outside of alembic execution, exit safely
@@ -15,6 +17,7 @@ else:
     # If you eventually add SQLAlchemy models, import Base here safely:
     try:
         from app.corpus.db_config import Base
+
         target_metadata = Base.metadata
     except ImportError:
         target_metadata = None

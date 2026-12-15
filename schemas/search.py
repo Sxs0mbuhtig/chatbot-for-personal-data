@@ -1,17 +1,18 @@
-from typing import Optional, List, Any, Dict, Union
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SearchResultItem(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     id: str
     entry_km: str
-    ipa_km: Optional[str] = None
+    ipa_km: str | None = None
     definition_km: str
-    definitions_list: List[str] = Field(default_factory=list)
-    source: Optional[str] = "វចនានុក្រមជួន ណាត (ចេញផ្សាយគ្រឹះសករាជ ១៩៦៧)"
-    pos: Optional[Union[str, List[str]]] = "ន."
-    pos_full: Optional[str] = "នាម"
+    definitions_list: list[str] = Field(default_factory=list)
+    source: str | None = "វចនានុក្រមជួន ណាត (ចេញផ្សាយគ្រឹះសករាជ ១៩៦៧)"
+    pos: str | list[str] | None = "ន."
+    pos_full: str | None = "នាម"
 
 
 class EducationalCard(BaseModel):
@@ -33,7 +34,7 @@ class MilitaryContextSchema(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     title: str
     explanation: str
-    breakdown: List[str]
+    breakdown: list[str]
     source: str
 
 
@@ -44,16 +45,16 @@ class SearchResponse(BaseModel):
     status: str  # "exact_match", "phonetic_bridge_match", "composite_match", "loanword_match", "unmatched_queued", "success", "undefined", "error"
     is_official_chuon_nath: bool
     total: int
-    resolved_variant: Optional[str] = None
+    resolved_variant: str | None = None
     educational_card: EducationalCard
-    linguistic_analysis: Dict[str, Any] = Field(default_factory=dict)
-    linguistic_context: Dict[str, Any] = Field(default_factory=dict)
-    results: List[SearchResultItem] = Field(default_factory=list)
-    compound_terms: List[CompoundTermSchema] = Field(default_factory=list)
-    compound_entries: List[SearchResultItem] = Field(default_factory=list)
-    categorized_compounds: Dict[str, List[SearchResultItem]] = Field(
+    linguistic_analysis: dict[str, Any] = Field(default_factory=dict)
+    linguistic_context: dict[str, Any] = Field(default_factory=dict)
+    results: list[SearchResultItem] = Field(default_factory=list)
+    compound_terms: list[CompoundTermSchema] = Field(default_factory=list)
+    compound_entries: list[SearchResultItem] = Field(default_factory=list)
+    categorized_compounds: dict[str, list[SearchResultItem]] = Field(
         default_factory=dict
     )
-    military_reference: Optional[MilitaryContextSchema] = None
-    predictive_suggestions: List[Dict[str, Any]] = Field(default_factory=list)
-    composite_analysis: Optional[Dict[str, Any]] = None
+    military_reference: MilitaryContextSchema | None = None
+    predictive_suggestions: list[dict[str, Any]] = Field(default_factory=list)
+    composite_analysis: dict[str, Any] | None = None

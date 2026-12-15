@@ -1,7 +1,9 @@
-import pytest
 import os
-from app.corpus.storage import CorpusStagingStorage
+
+import pytest
+
 from app.corpus.sanitizer import CorpusSanitizer
+from app.corpus.storage import CorpusStagingStorage
 
 TEST_DB = "test_corpus_staging.db"
 
@@ -25,12 +27,12 @@ async def test_storage_upsert_and_deduplication(setup_database):
     c_hash = CorpusSanitizer.compute_hash(text)
 
     # 1. Insert new article
-    success, msg = await storage.upsert_article(
+    success, _msg = await storage.upsert_article(
         url="https://example.com/article-1",
         content_hash=c_hash,
         title="Test Article 1",
         sanitized_text=text,
-        status="pending"
+        status="pending",
     )
     assert success is True
 
@@ -40,7 +42,7 @@ async def test_storage_upsert_and_deduplication(setup_database):
         content_hash=c_hash,
         title="Duplicate Article",
         sanitized_text=text,
-        status="pending"
+        status="pending",
     )
     assert success_dup is False
     assert "Duplicate content hash" in msg_dup

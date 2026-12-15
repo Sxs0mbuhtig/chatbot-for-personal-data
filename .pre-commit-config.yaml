@@ -7,3 +7,10 @@ repos:
       - id: check-yaml
       - id: check-added-large-files
         args: ['--maxkb=1024']
+  - repo: local
+    hooks:
+      - id: lint-check
+        name: Lint check
+        entry: ruff check .
+        language: system
+        exclude: ^_scratch_quarantine/

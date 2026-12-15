@@ -1,8 +1,8 @@
-from shared_lexicon_helpers import hash_user_ip as _canon_hash_user_ip
-import os
 import json
-import hashlib
+import os
 from datetime import datetime, timezone
+
+from shared_lexicon_helpers import hash_user_ip as _canon_hash_user_ip
 
 TELEMETRY_FILE = "query_telemetry.json"
 UNMATCHED_FILE = "unmatched_queries.json"
@@ -17,7 +17,7 @@ def _load_json(filepath):
         try:
             with open(filepath, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception:
+        except (OSError, json.JSONDecodeError, ValueError):
             return {}
     return {}
 

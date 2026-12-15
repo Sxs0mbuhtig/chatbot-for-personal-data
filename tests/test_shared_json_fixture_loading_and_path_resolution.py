@@ -4,9 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 import conftest as km_conftest
+import pytest
 from conftest import (
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,

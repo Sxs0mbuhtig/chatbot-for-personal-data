@@ -15,7 +15,9 @@ def extract_nested_item_field_rules(
     spec = load_openapi_document(spec_path)
     schemas = spec.get("components", {}).get("schemas", {})
     entry_schema = _resolve_ref(schemas.get("LexiconEntry", {}), spec)
-    entry_props = entry_schema.get("properties", {}) if isinstance(entry_schema, dict) else {}
+    entry_props = (
+        entry_schema.get("properties", {}) if isinstance(entry_schema, dict) else {}
+    )
 
     rules: dict[str, dict[str, list[str]]] = {}
     for field_name in collection_fields:
@@ -46,7 +48,9 @@ def validate_cognate_collection_against_rules(
     errors: list[str] = []
     for item_idx, item in enumerate(cognates):
         if not isinstance(item, dict):
-            errors.append(f"entries[{entry_index}].cognates[{item_idx}] must be an object")
+            errors.append(
+                f"entries[{entry_index}].cognates[{item_idx}] must be an object"
+            )
             continue
         for req_field in required_fields:
             value = item.get(req_field)
@@ -142,7 +146,9 @@ def test_missing_required_cognate_field_is_rejected(
         cognate_required_fields,
     )
 
-    assert errors, f"Expected validation error when '{missing_field}' is missing from cognate item"
+    assert errors, (
+        f"Expected validation error when '{missing_field}' is missing from cognate item"
+    )
     assert any(missing_field in err for err in errors), (
         f"Expected error message to mention '{missing_field}', got: {errors}"
     )

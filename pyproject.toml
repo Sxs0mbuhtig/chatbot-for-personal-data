@@ -24,3 +24,73 @@ omit = [
     "services/formatting.py",
     "services/indexer.py"
 ]
+
+[tool.ruff]
+force-exclude = true
+extend-exclude = [
+  "*.txt",
+  "**/*.txt",
+  ".gitignore",
+  "**/.gitignore",
+  "*.log",
+  "**/*.log",
+  "*.bak",
+  "**/*.bak",
+  "*.sql",
+  "**/*.sql",
+  "**/site-packages/**",
+  "**/site-packages",
+  ".venv",
+  ".venv/**",
+  "venv",
+  "venv/**",
+  "env",
+  "env/**",
+  "genai_py312",
+  "genai_py312/**",
+  "__pycache__",
+  "**/__pycache__",
+  "Makefile",
+  "**/Makefile",
+  "README",
+  "**/README",
+  "Dockerfile",
+  "**/Dockerfile",
+  "*.db-shm",
+  "**/*.db-shm",
+  "*.db-wal",
+  "**/*.db-wal",
+  "*.db-journal",
+  "**/*.db-journal",
+  "*.json",
+  "**/*.json",
+  "*.js",
+  "*.pymicro",
+  "**/*.pymicro",
+  "**/*.js",
+  "*.jsonmicro",
+  "**/*.jsonmicro",
+  "*.py.mako",
+  "**/*.py.mako",
+  "alembic/*.mako",
+  "*.html",
+  "*.json.gz",
+  "**/*.json.gz",
+  "bin/act",
+  "**/bin/act",
+  "**/*.html",
+  "*.ini",
+  "**/*.ini",
+  "*.yml",
+  "**/*.yml",
+  "*.yaml",
+  "**/*.yaml",
+  "*.conf",
+  "**/*.conf",
+]
+
+[tool.ruff.lint]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"_scratch_quarantine/*.py" = ["F821", "TRY004", "F841"]

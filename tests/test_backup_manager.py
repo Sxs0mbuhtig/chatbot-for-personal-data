@@ -1,10 +1,13 @@
-import pytest
-import sqlite3
 import os
+import sqlite3
+
+import pytest
+
 from app.corpus.backup_manager import SQLiteBackupManager
 
 TEST_DB = "test_backup.db"
 TEST_BAK = "test_backup.db.bak"
+
 
 @pytest.fixture
 def backup_manager():

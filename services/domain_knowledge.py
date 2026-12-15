@@ -1,6 +1,6 @@
-from typing import Dict, Any, Optional
+from typing import Any
 
-MILITARY_STRUCTURE_CONTEXT: Dict[str, Dict[str, Any]] = {
+MILITARY_STRUCTURE_CONTEXT: dict[str, dict[str, Any]] = {
     "កងពល": {
         "title": "រចនាសម្ព័ន្ធកងយោធពលខេមរភូមិន្ទ (Military Structure)",
         "explanation": "១ កងពលធំ (Division) ឬ កងពលតូច (Brigade) មានចំនួនកម្លាំងទ័ពខុសៗគ្នាទៅតាមប្រភេទកងទ័ព៖",
@@ -15,6 +15,6 @@ MILITARY_STRUCTURE_CONTEXT: Dict[str, Dict[str, Any]] = {
 }
 
 
-def get_domain_context(term: str) -> Optional[Dict[str, Any]]:
+def get_domain_context(term: str) -> dict[str, Any] | None:
     """Retrieves contextual reference cards for specific technical/domain terms."""
     return MILITARY_STRUCTURE_CONTEXT.get(term)

@@ -1,5 +1,6 @@
 import json
 import os
+
 import typesense
 
 try:
@@ -133,11 +134,17 @@ def register_khmer_synonyms():
             # Correct API for modern typesense-python client
             client.collections[COLLECTION_NAME].synonyms.upsert(syn_id, rule)
             print(f"Registered synonym set: {syn_id}")
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, AttributeError, KeyError) as e:
             # Fallback for older client versions (v0.12 or below)
             try:
                 client.synonym_sets[syn_id].upsert(rule)
-            except Exception as inner_e:
+            except (
+                OSError,
+                RuntimeError,
+                ValueError,
+                AttributeError,
+                KeyError,
+            ) as inner_e:
                 print(
                     f"[Synonym Config Warning] Failed to register synonym set '{syn_id}': {e} | {inner_e}"
                 )
@@ -176,11 +183,7 @@ def populate_typesense():
             "definition": str(doc.get("t_exp") or doc.get("definition") or "").strip(),
             "source_title": str(
                 doc.get("source_title")
-                or (
-                    "វចនានុក្រមជួនណាត"
-                    if is_official
-                    else "ទម្រង់អក្ខរាវិរុទ្ធមិនផ្លូវការ"
-                )
+                or ("វចនានុក្រមជួនណាត" if is_official else "ទម្រង់អក្ខរាវិរុទ្ធមិនផ្លូវការ")
             ).strip(),
             "is_official_chuon_nath": bool(is_official),
             "is_variant": bool(doc.get("is_variant", False)),

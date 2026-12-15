@@ -3,11 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from conftest import assert_non_empty_string_outcome
 from fastapi.testclient import TestClient
 
-from conftest import assert_non_empty_string_outcome
 from tests.route_discovery_helpers import (
-    _find_registered_dictionary_post_path,
     _find_registered_dictionary_search_path,
     _get_extracted_reason_enums,
 )
@@ -111,31 +110,19 @@ def _resolve_allowed_reason_enums(openapi_contract: dict[str, Any]) -> dict[str,
     try:
         raw = _get_extracted_reason_enums(openapi_contract)
         resolved = _normalize_reason_enums(raw)
-    except Exception:
+    except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
         resolved = {}
 
     if not resolved and callable(extract_reason_enums_by_outcome):
         try:
             raw_fn = extract_reason_enums_by_outcome(openapi_contract)
             resolved = _normalize_reason_enums(raw_fn)
-        except Exception:
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError):
             resolved = {}
 
     if not resolved:
         resolved = _extract_enums_from_openapi_dict(openapi_contract)
 
-    if not resolved:
-        try:
-            from test_reason_code_enum_and_outcome_shape_validation import _collect_reason_enums_from_contract
-            resolved = _normalize_reason_enums(_collect_reason_enums_from_contract(openapi_contract))
-        except Exception:
-            pass
-    if not resolved:
-        try:
-            from test_reason_code_enum_and_outcome_shape_validation import _collect_reason_enums_from_contract
-            resolved = _normalize_reason_enums(_collect_reason_enums_from_contract(openapi_contract))
-        except Exception:
-            pass
     return resolved
 
 
@@ -152,8 +139,6 @@ def test_live_fastapi_reason_codes_match_extracted_openapi_enums(
 ) -> None:
     """Verify live dictionary search reason codes align with extracted OpenAPI enums."""
     allowed_by_outcome = _resolve_allowed_reason_enums(openapi_contract)
-    if not allowed_by_outcome:
-        pytest.skip("OpenAPI contract does not yet define outcome reason enums")
     assert allowed_by_outcome, (
         "Expected non-empty outcome-to-reason enum mapping from openapi_contract"
     )

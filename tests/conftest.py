@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import sqlite3
@@ -27,7 +28,7 @@ ROOT_DIR = TESTS_DIR.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app.schemas import (  # noqa: E402
+from app.schemas import (
     ErrorPayload,
     GuardRefusedReason,
     LexiconRegister,
@@ -36,7 +37,7 @@ from app.schemas import (  # noqa: E402
     QueryResponseEnvelope,
     RateLimitedReason,
 )
-from extract_reason_enums_by_outcome import (  # noqa: E402
+from extract_reason_enums_by_outcome import (
     extract_reason_enums_by_outcome as _canon_extract_reason_enums_by_outcome,
 )
 
@@ -175,7 +176,9 @@ def is_sqlite_writable(db_path: Path) -> bool:
             conn = sqlite3.connect(str(db_path), timeout=5.0)
             try:
                 conn.execute("PRAGMA busy_timeout = 5000;")
-                conn.execute("CREATE TEMP TABLE IF NOT EXISTS _conftest_write_probe (id INTEGER);")
+                conn.execute(
+                    "CREATE TEMP TABLE IF NOT EXISTS _conftest_write_probe (id INTEGER);"
+                )
                 conn.execute("DROP TABLE IF EXISTS _conftest_write_probe;")
                 conn.commit()
             finally:
@@ -242,11 +245,15 @@ def ensure_lexicon_schema(db_str: str, *, seed_baseline: bool = False) -> None:
             )
             """
         )
-        dict_cols = {row[1] for row in conn.execute("PRAGMA table_info(dictionary)").fetchall()}
+        dict_cols = {
+            row[1] for row in conn.execute("PRAGMA table_info(dictionary)").fetchall()
+        }
         if "cognates_json" not in dict_cols:
             conn.execute("ALTER TABLE dictionary ADD COLUMN cognates_json TEXT")
         if "etymology_parent_id" not in dict_cols:
-            conn.execute("ALTER TABLE dictionary ADD COLUMN etymology_parent_id INTEGER")
+            conn.execute(
+                "ALTER TABLE dictionary ADD COLUMN etymology_parent_id INTEGER"
+            )
 
         if seed_baseline:
             conn.execute(
@@ -269,7 +276,9 @@ def ensure_lexicon_schema(db_str: str, *, seed_baseline: bool = False) -> None:
 def extract_sqlite_db_file(session: Session) -> str | None:
     """Return the SQLite database file path bound to `session`, or None if unavailable."""
     bind = session.get_bind()
-    engine_obj: Engine | None = bind if isinstance(bind, Engine) else getattr(bind, "engine", None)
+    engine_obj: Engine | None = (
+        bind if isinstance(bind, Engine) else getattr(bind, "engine", None)
+    )
     if engine_obj is None or engine_obj.dialect.name != "sqlite":
         return None
     db_file = engine_obj.url.database
@@ -342,36 +351,43 @@ def ensure_writable_session(
         apply_db_overrides(db_str, monkeypatch)
         return session, False
 
-    writable_str = stage_writable_sqlite_db(src_path, tag=tag, seed_baseline=seed_baseline)
+    writable_str = stage_writable_sqlite_db(
+        src_path, tag=tag, seed_baseline=seed_baseline
+    )
     apply_db_overrides(writable_str, monkeypatch)
 
     writable_engine = create_engine(
         f"sqlite:///{writable_str}",
         connect_args={"timeout": 20.0, "check_same_thread": False},
     )
-    session_factory = sessionmaker(bind=writable_engine, autocommit=False, autoflush=False)
+    session_factory = sessionmaker(
+        bind=writable_engine, autocommit=False, autoflush=False
+    )
     staged_session = session_factory()
     staged_session.execute(text("PRAGMA busy_timeout = 20000;"))
     return staged_session, True
+
+
+_logger = logging.getLogger(__name__)
 
 
 def close_staged_session(session: Session, owns_session: bool) -> None:
     """Safely roll back, close, and dispose engine resources for a staged session."""
     try:
         session.rollback()
-    except Exception:
-        pass
+    except (RuntimeError, ValueError, OSError) as exc:
+        _logger.debug("Session rollback skipped: %s", exc)
     if owns_session:
         bind = session.get_bind()
         try:
             session.close()
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, OSError) as exc:
+            _logger.debug("Session close skipped: %s", exc)
         if isinstance(bind, Engine):
             try:
                 bind.dispose()
-            except Exception:
-                pass
+            except (RuntimeError, ValueError, OSError) as exc:
+                _logger.debug("Engine dispose skipped: %s", exc)
 
 
 def _bind_app_session_overrides(
@@ -384,12 +400,15 @@ def _bind_app_session_overrides(
     """
     try:
         import database  # type: ignore
+
         from main import app  # type: ignore
     except (ImportError, AttributeError):
         return lambda: None
 
     bind = session.get_bind()
-    engine_obj: Engine | None = bind if isinstance(bind, Engine) else getattr(bind, "engine", None)
+    engine_obj: Engine | None = (
+        bind if isinstance(bind, Engine) else getattr(bind, "engine", None)
+    )
     session_factory = (
         sessionmaker(bind=engine_obj, autocommit=False, autoflush=False)
         if engine_obj is not None
@@ -415,22 +434,26 @@ def _bind_app_session_overrides(
         try:
             app.dependency_overrides.clear()
             app.dependency_overrides.update(previous_overrides)
-        except Exception:
-            pass
+        except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
+            _logger.debug("Dependency override restore skipped: %s", exc)
         try:
             if hasattr(database, "SessionLocal") and prev_session_local is not None:
-                monkeypatch.setattr(database, "SessionLocal", prev_session_local, raising=False)
+                monkeypatch.setattr(
+                    database, "SessionLocal", prev_session_local, raising=False
+                )
             if hasattr(database, "engine") and prev_engine is not None:
                 monkeypatch.setattr(database, "engine", prev_engine, raising=False)
             if hasattr(database, "get_db") and prev_get_db is not None:
                 monkeypatch.setattr(database, "get_db", prev_get_db, raising=False)
-        except Exception:
-            pass
+        except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
+            _logger.debug("Database monkeypatch restore skipped: %s", exc)
 
     return restore_overrides
 
 
-def extract_reason_enums_by_outcome(contract: dict[str, Any] | None = None) -> dict[str, list[str]]:
+def extract_reason_enums_by_outcome(
+    contract: dict[str, Any] | None = None,
+) -> dict[str, list[str]]:
     """Delegate to canonical extractor while falling back to aligned envelope reason enums."""
     spec = contract if contract is not None else load_openapi_contract()
     try:
@@ -439,8 +462,15 @@ def extract_reason_enums_by_outcome(contract: dict[str, Any] | None = None) -> d
             return extracted
     except (GeneratorExit, StopIteration):
         raise
-    except Exception:
-        pass
+    except (
+        RuntimeError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+        ImportError,
+    ) as exc:
+        _logger.debug("Reason enum extraction fallback: %s", exc)
     return {k: list(v) for k, v in DEFAULT_REASON_ENUMS_BY_OUTCOME.items()}
 
 
@@ -474,7 +504,15 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
                 live_schemas = dict(comps["schemas"])
     except (GeneratorExit, StopIteration):
         raise
-    except Exception:
+    except (
+        RuntimeError,
+        TypeError,
+        ValueError,
+        KeyError,
+        AttributeError,
+        ImportError,
+    ) as exc:
+        _logger.debug("OpenAPI live paths fallback: %s", exc)
         live_paths = {}
 
     if not live_paths:
@@ -487,7 +525,9 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
                             "description": "Search envelope",
                             "content": {
                                 "application/json": {
-                                    "schema": {"$ref": "#/components/schemas/QueryResponseEnvelope"}
+                                    "schema": {
+                                        "$ref": "#/components/schemas/QueryResponseEnvelope"
+                                    }
                                 }
                             },
                         }
@@ -502,7 +542,9 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
                             "description": "Search envelope",
                             "content": {
                                 "application/json": {
-                                    "schema": {"$ref": "#/components/schemas/QueryResponseEnvelope"}
+                                    "schema": {
+                                        "$ref": "#/components/schemas/QueryResponseEnvelope"
+                                    }
                                 }
                             },
                         }
@@ -517,7 +559,9 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
                             "description": "Cognate search envelope",
                             "content": {
                                 "application/json": {
-                                    "schema": {"$ref": "#/components/schemas/QueryResponseEnvelope"}
+                                    "schema": {
+                                        "$ref": "#/components/schemas/QueryResponseEnvelope"
+                                    }
                                 }
                             },
                         }
@@ -528,10 +572,22 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
 
     default_schemas: dict[str, Any] = {
         "QueryOutcome": {"type": "string", "enum": [o.value for o in QueryOutcome]},
-        "GuardRefusedReason": {"type": "string", "enum": [r.value for r in GuardRefusedReason]},
-        "RateLimitedReason": {"type": "string", "enum": [r.value for r in RateLimitedReason]},
-        "LookupErrorReason": {"type": "string", "enum": [r.value for r in LookupErrorReason]},
-        "LexiconRegister": {"type": "string", "enum": [r.value for r in LexiconRegister]},
+        "GuardRefusedReason": {
+            "type": "string",
+            "enum": [r.value for r in GuardRefusedReason],
+        },
+        "RateLimitedReason": {
+            "type": "string",
+            "enum": [r.value for r in RateLimitedReason],
+        },
+        "LookupErrorReason": {
+            "type": "string",
+            "enum": [r.value for r in LookupErrorReason],
+        },
+        "LexiconRegister": {
+            "type": "string",
+            "enum": [r.value for r in LexiconRegister],
+        },
         "ErrorPayload": ErrorPayload.model_json_schema(),
         "QueryResponseEnvelope": QueryResponseEnvelope.model_json_schema(),
         "PermittedResponse": {
@@ -560,7 +616,9 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
                 },
                 "reason": {
                     "type": "string",
-                    "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME[QueryOutcome.GUARD_REFUSED.value],
+                    "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME[
+                        QueryOutcome.GUARD_REFUSED.value
+                    ],
                 },
                 "data": {"type": "null"},
                 "error": {"$ref": "#/components/schemas/ErrorPayload"},
@@ -570,10 +628,15 @@ def _build_fallback_openapi_contract() -> dict[str, Any]:
             "type": "object",
             "required": ["outcome", "reason", "error"],
             "properties": {
-                "outcome": {"type": "string", "enum": [QueryOutcome.RATE_LIMITED.value]},
+                "outcome": {
+                    "type": "string",
+                    "enum": [QueryOutcome.RATE_LIMITED.value],
+                },
                 "reason": {
                     "type": "string",
-                    "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME[QueryOutcome.RATE_LIMITED.value],
+                    "enum": DEFAULT_REASON_ENUMS_BY_OUTCOME[
+                        QueryOutcome.RATE_LIMITED.value
+                    ],
                 },
                 "data": {"type": "null"},
                 "error": {"$ref": "#/components/schemas/ErrorPayload"},
@@ -616,7 +679,14 @@ def _resolve_openapi_spec_path(root_dir: Path) -> Path | None:
         if candidate.is_file():
             return candidate
 
-    excluded_parts = {"__pycache__", ".pytest_cache", ".git", ".venv", "venv", "node_modules"}
+    excluded_parts = {
+        "__pycache__",
+        ".pytest_cache",
+        ".git",
+        ".venv",
+        "venv",
+        "node_modules",
+    }
     discovered = sorted(
         p
         for pattern in ("*openapi*.json", "*openapi*.yaml", "*openapi*.yml")
@@ -637,7 +707,7 @@ def validate_openapi_contract(contract: Any) -> dict[str, Any]:
 
     components = contract.get("components")
     if not isinstance(components, dict):
-        raise ValueError("OpenAPI contract must define a 'components' mapping")
+        raise TypeError("OpenAPI contract must define a 'components' mapping")
 
     schemas = components.get("schemas")
     if not isinstance(schemas, dict) or not schemas:
@@ -659,7 +729,9 @@ def load_openapi_contract(
     if spec_path is None and use_cache and _CACHED_OPENAPI_CONTRACT is not None:
         return _CACHED_OPENAPI_CONTRACT
 
-    resolved_path = spec_path if spec_path is not None else _resolve_openapi_spec_path(ROOT_DIR)
+    resolved_path = (
+        spec_path if spec_path is not None else _resolve_openapi_spec_path(ROOT_DIR)
+    )
     if resolved_path is not None:
         if not resolved_path.is_file():
             raise FileNotFoundError(
@@ -910,6 +982,7 @@ def db_session_isolation() -> Generator[Session, None, None]:
 
     try:
         import database  # type: ignore
+
         from main import app  # type: ignore
 
         database_mod = database
@@ -934,17 +1007,17 @@ def db_session_isolation() -> Generator[Session, None, None]:
     finally:
         try:
             session.close()
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, OSError) as exc:
+            _logger.debug("Teardown session close skipped: %s", exc)
         if transaction.is_active:
             try:
                 transaction.rollback()
-            except Exception:
-                pass
+            except (RuntimeError, ValueError, OSError) as exc:
+                _logger.debug("Teardown transaction rollback skipped: %s", exc)
         try:
             connection.close()
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, OSError) as exc:
+            _logger.debug("Teardown connection close skipped: %s", exc)
 
         if database_mod is not None:
             if original_session_local is not None:

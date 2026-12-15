@@ -1,8 +1,10 @@
-import aiosqlite
 import logging
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Any
+
+import aiosqlite
 
 logger = logging.getLogger("km_lexicon.storage")
+
 
 class CorpusStagingStorage:
     """Manages SQLite staging table and persistence for crawled and sanitized corpus articles."""
@@ -43,13 +45,13 @@ class CorpusStagingStorage:
         self,
         url: str,
         content_hash: str,
-        title: Optional[str] = None,
-        author: Optional[str] = None,
-        published_date: Optional[str] = None,
-        raw_text: Optional[str] = None,
-        sanitized_text: Optional[str] = None,
+        title: str | None = None,
+        author: str | None = None,
+        published_date: str | None = None,
+        raw_text: str | None = None,
+        sanitized_text: str | None = None,
         status: str = "pending",
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Insert or update a corpus article, respecting URL and content_hash uniqueness.
         Returns (success: bool, message: str).
         """
@@ -57,11 +59,15 @@ class CorpusStagingStorage:
             try:
                 # Check if content hash already exists (exact duplicate content)
                 cursor = await db.execute(
-                    "SELECT id, url FROM corpus_staging WHERE content_hash = ?", (content_hash,)
+                    "SELECT id, url FROM corpus_staging WHERE content_hash = ?",
+                    (content_hash,),
                 )
                 existing_hash = await cursor.fetchone()
                 if existing_hash:
-                    return False, f"Duplicate content hash matches existing record ID {existing_hash[0]} (URL: {existing_hash[1]})"
+                    return (
+                        False,
+                        f"Duplicate content hash matches existing record ID {existing_hash[0]} (URL: {existing_hash[1]})",
+                    )
 
                 await db.execute(
                     """
@@ -91,11 +97,13 @@ class CorpusStagingStorage:
                 )
                 await db.commit()
                 return True, "Article successfully staged."
-            except Exception as e:
+            except (OSError, RuntimeError, ValueError) as e:
                 logger.error(f"Error persisting article {url}: {e}")
                 return False, str(e)
 
-    async def get_articles_by_status(self, status: str = "pending", limit: int = 50) -> List[Dict[str, Any]]:
+    async def get_articles_by_status(
+        self, status: str = "pending", limit: int = 50
+    ) -> list[dict[str, Any]]:
         """Retrieve staged articles filtered by processing status."""
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row

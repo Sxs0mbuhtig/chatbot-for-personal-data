@@ -1,18 +1,20 @@
-from app.utils.asyncio_semaphore import _concurrency_log as _canon__concurrency_log
-import os
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 
 CONCURRENCY_LEVEL = 25
 logging.addLevelName(CONCURRENCY_LEVEL, "CONCURRENCY")
 
-#def _concurrency_log(*args, **kwargs):
-    #return _canon__concurrency_log(*args, **kwargs)
+# def _concurrency_log(*args, **kwargs):
+# return _canon__concurrency_log(*args, **kwargs)
 
 # Dynamically bind the method to Python's Logger class
-#logging.Logger.concurrency = _concurrency_log
+# logging.Logger.concurrency = _concurrency_log
 
-def setup_concurrency_logger(log_path: str = "/tmp/km_lexicon/concurrency_scaling.log") -> logging.Logger:
+
+def setup_concurrency_logger(
+    log_path: str = "/tmp/km_lexicon/concurrency_scaling.log",
+) -> logging.Logger:
     """Configure and return a dedicated logger writing scaling events to file."""
     log_dir = os.path.dirname(log_path)
     os.makedirs(log_dir, exist_ok=True, mode=0o755)
@@ -26,7 +28,7 @@ def setup_concurrency_logger(log_path: str = "/tmp/km_lexicon/concurrency_scalin
         handler = RotatingFileHandler(
             log_path,
             maxBytes=10 * 1024 * 1024,  # 10 MB limit
-            backupCount=5
+            backupCount=5,
         )
         formatter = logging.Formatter(
             '{"timestamp": "%(asctime)s", "level": "%(levelname)s", "event": "concurrency_adjustment", "message": "%(message)s"}'

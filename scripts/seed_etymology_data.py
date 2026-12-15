@@ -1,5 +1,5 @@
-import sqlite3
 import os
+import sqlite3
 
 DB_PATH = os.getenv("DB_PATH", "chuon_nath_fts.db")
 

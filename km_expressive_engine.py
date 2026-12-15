@@ -1,17 +1,24 @@
+import json
+from typing import Any
+
 from services.expressive_engine import (
-    clean_text as _svc_clean_text,
-    strip_lek_to as _svc_strip_lek_to,
-    generate_phonetic_variants as _svc_generate_phonetic_variants,
-    detect_register_and_etymology as _svc_detect_register_and_etymology,
-    digest_input as _svc_digest_input,
     build_typesense_payload as _svc_build_typesense_payload,
 )
-
-import re
-import json
-import time
-import unicodedata2 as unicodedata
-from typing import Dict, List, Any, Optional
+from services.expressive_engine import (
+    clean_text as _svc_clean_text,
+)
+from services.expressive_engine import (
+    detect_register_and_etymology as _svc_detect_register_and_etymology,
+)
+from services.expressive_engine import (
+    digest_input as _svc_digest_input,
+)
+from services.expressive_engine import (
+    generate_phonetic_variants as _svc_generate_phonetic_variants,
+)
+from services.expressive_engine import (
+    strip_lek_to as _svc_strip_lek_to,
+)
 
 # =====================================================================
 # CONSTANTS & PHONETIC MAPPING DICTIONARIES
@@ -43,13 +50,14 @@ ENGLO_PATTERNS = [r".*ហ្វ្លូ.*", r".*ស្ដារ.*", r".*ប្�
 
 
 class KhmerExpressiveEngine:
-    def __init__(self, known_lexicon_db: Optional[Dict[str, Dict[str, Any]]] = None):
+    def __init__(self, known_lexicon_db: dict[str, dict[str, Any]] | None = None):
         """
         In-memory lexicon store for demonstration. In production, this proxies
         to Typesense / PostgreSQL.
         """
         self.lexicon_db = known_lexicon_db or {}
-        self.unknown_telemetry: Dict[str, int] = {}
+        self.unknown_telemetry: dict[str, int] = {}
+
 
 clean_text = _svc_clean_text
 

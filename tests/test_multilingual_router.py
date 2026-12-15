@@ -64,7 +64,9 @@ def _router_patch_multilingual_service() -> Any:
         if isinstance(resolved, dict):
             patched = dict(resolved)
             if "translations" not in patched:
-                patched["translations"] = _router_fake_translations(term_arg, target_arg)["translations"]
+                patched["translations"] = _router_fake_translations(
+                    term_arg, target_arg
+                )["translations"]
             if "anchor_term" not in patched:
                 patched["anchor_term"] = (
                     patched.get("term")
@@ -75,7 +77,11 @@ def _router_patch_multilingual_service() -> Any:
             return patched
         return _router_fake_translations(term_arg, target_arg)
 
-    return patch.object(service, "get_all_translations", side_effect=_router_adapted_get_all_translations)
+    return patch.object(
+        service,
+        "get_all_translations",
+        side_effect=_router_adapted_get_all_translations,
+    )
 
 
 def _router_patch_wiretapper_none_response() -> Any:

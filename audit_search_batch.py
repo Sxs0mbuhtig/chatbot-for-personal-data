@@ -1,6 +1,7 @@
 import asyncio
-import httpx
 import time
+
+import httpx
 
 BATCH_TERMS = [
     "ស៊ីញ៉េ",
@@ -21,7 +22,7 @@ async def fetch_term(client: httpx.AsyncClient, term: str):
         response = await client.get(url, params={"q": term}, timeout=5.0)
         duration = time.perf_counter() - start
         return term, response.status_code, response.json(), duration
-    except Exception as e:
+    except (httpx.HTTPError, ValueError, OSError) as e:
         duration = time.perf_counter() - start
         return term, 500, {"error": str(e)}, duration
 

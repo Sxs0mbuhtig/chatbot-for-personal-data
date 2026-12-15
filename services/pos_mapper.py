@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Any, Dict, Optional
+from typing import Any
 
 POS_ABBREVIATION_MAP: dict[str, str] = {
     # ថ្នាក់ពាក្យខ្មែរផ្លូវការ (Chuon Nath)
@@ -49,7 +49,7 @@ _CANONICAL_FORM_INDEX: dict[str, dict[str, Any]] = {
 
 
 @lru_cache(maxsize=2048)
-def resolve_dependent_entry(term: str) -> Optional[Dict[str, Any]]:
+def resolve_dependent_entry(term: str) -> dict[str, Any] | None:
     """Resolve a bound descriptor or canonical compound form to a copy of its registry entry."""
     if not term:
         return None

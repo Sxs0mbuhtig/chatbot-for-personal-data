@@ -1,15 +1,24 @@
-import pytest
 from khmer_normalizer import (
     clean_khmer_text,
-    normalize_khmer_unicode,
     count_khmer_graphemes,
-    reorder_khmer_syllable_components,
     normalize_khmer_orthography,
+    normalize_khmer_unicode,
 )
 from scripts.setup_typesense_schema import get_schema_definition
+
+
 # TODO: restore generate_jsonld_defined_term
 def generate_jsonld_defined_term(doc):
-    return {"@context": "https://schema.org", "@type": "DefinedTerm", "name": doc.get("headword") or doc.get("name", ""), "phoneticText": doc.get("phonetic_ipa") or doc.get("phonetic") or doc.get("phoneticText", "")}
+    return {
+        "@context": "https://schema.org",
+        "@type": "DefinedTerm",
+        "name": doc.get("headword") or doc.get("name", ""),
+        "phoneticText": doc.get("phonetic_ipa")
+        or doc.get("phonetic")
+        or doc.get("phoneticText", ""),
+    }
+
+
 from query_telemetry import hash_user_ip
 
 

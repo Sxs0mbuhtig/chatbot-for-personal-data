@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from typing import List, Optional
 
 from fastapi import APIRouter, Path, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -34,25 +33,23 @@ class EtymologyNode(BaseModel):
         ...,
         description="Relation type: borrowing, derivation, compound_component, cognate",
     )
-    root_id: Optional[int] = Field(
+    root_id: int | None = Field(
         None, description="ID from etymological_roots if root source"
     )
-    parent_lex_id: Optional[int] = Field(
+    parent_lex_id: int | None = Field(
         None, description="ID from lexicon_entries if intermediate parent"
     )
-    target_lex_id: Optional[int] = Field(
+    target_lex_id: int | None = Field(
         None, description="ID of the target Khmer lexicon entry"
     )
-    lemma_original: Optional[str] = Field(
+    lemma_original: str | None = Field(
         None, description="Original script lemma, e.g., धर्म"
     )
-    transliteration: Optional[str] = Field(
+    transliteration: str | None = Field(
         None, description="Transliteration, e.g., dharma"
     )
-    language_code: Optional[str] = Field(
-        None, description="Language code, e.g., sa, pi"
-    )
-    gloss_definition: Optional[str] = Field(None, description="Definition or gloss")
+    language_code: str | None = Field(None, description="Language code, e.g., sa, pi")
+    gloss_definition: str | None = Field(None, description="Definition or gloss")
 
 
 class RootCreate(BaseModel):
@@ -61,19 +58,19 @@ class RootCreate(BaseModel):
     lemma_original: str = Field(..., description="Original script lemma, e.g., धर्म")
     transliteration: str = Field(..., description="Transliteration, e.g., dharma")
     language_code: str = Field(..., description="Language code, e.g., sa, pi, okhm")
-    gloss_definition: Optional[str] = Field(None, description="Definition or gloss")
+    gloss_definition: str | None = Field(None, description="Definition or gloss")
 
 
 class EdgeCreate(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
-    source_root_id: Optional[int] = None
-    source_lexicon_id: Optional[int] = None
+    source_root_id: int | None = None
+    source_lexicon_id: int | None = None
     target_lexicon_id: int
     relation_type: str = Field(
         ..., description="borrowing, derivation, compound_component, cognate"
     )
-    morphological_note: Optional[str] = None
+    morphological_note: str | None = None
     confidence_score: float = Field(1.0, ge=0.0, le=1.0)
 
 
@@ -84,14 +81,14 @@ class EtymologyMutationResult(BaseModel):
     message: str
 
 
-class EtymologyLineageEnvelope(QueryResponseEnvelope[List[EtymologyNode]]):
+class EtymologyLineageEnvelope(QueryResponseEnvelope[list[EtymologyNode]]):
     """Concrete OpenAPI 3.1 envelope binding List[EtymologyNode] as `data`."""
 
     outcome: QueryOutcome = Field(
         default=QueryOutcome.PERMITTED,
         description="Deterministic outcome for etymology lineage queries",
     )
-    data: Optional[List[EtymologyNode]] = Field(
+    data: list[EtymologyNode] | None = Field(
         default=None,
         description="Ordered etymology nodes when outcome is 'permitted'",
     )
@@ -104,7 +101,7 @@ class EtymologyMutationEnvelope(QueryResponseEnvelope[EtymologyMutationResult]):
         default=QueryOutcome.PERMITTED,
         description="Deterministic outcome for etymology root/edge mutations",
     )
-    data: Optional[EtymologyMutationResult] = Field(
+    data: EtymologyMutationResult | None = Field(
         default=None,
         description="Created root or edge summary when outcome is 'permitted'",
     )
@@ -115,12 +112,18 @@ class EtymologyMutationEnvelope(QueryResponseEnvelope[EtymologyMutationResult]):
     response_model=EtymologyLineageEnvelope,
     summary="Trace Etymological Lineage",
     responses={
-        404: {"model": QueryResponseEnvelope, "description": "No etymology lineage found"},
-        500: {"model": QueryResponseEnvelope, "description": "Etymology traversal error"},
+        404: {
+            "model": QueryResponseEnvelope,
+            "description": "No etymology lineage found",
+        },
+        500: {
+            "model": QueryResponseEnvelope,
+            "description": "Etymology traversal error",
+        },
     },
 )
 async def get_etymology_lineage(
-    target_id: int = Path(..., description="Khmer lexicon entry ID to trace backward")
+    target_id: int = Path(..., description="Khmer lexicon entry ID to trace backward"),
 ) -> EtymologyLineageEnvelope:
     """
     Traces an etymological lineage using recursive Common Table Expressions (CTEs),
@@ -148,7 +151,7 @@ async def get_etymology_lineage(
     except (LexiconNotFoundError, GuardRefusedError):
         raise
     except Exception as e:
-        raise RuntimeError(f"Etymology traversal failed: {str(e)}") from e
+        raise RuntimeError(f"Etymology traversal failed: {e!s}") from e
 
 
 @router.post(
@@ -180,7 +183,7 @@ async def create_root(root: RootCreate) -> EtymologyMutationEnvelope:
             error=None,
         )
     except Exception as e:
-        raise RuntimeError(f"Failed to insert etymological root: {str(e)}") from e
+        raise RuntimeError(f"Failed to insert etymological root: {e!s}") from e
 
 
 @router.post(
@@ -222,4 +225,4 @@ async def create_edge(edge: EdgeCreate) -> EtymologyMutationEnvelope:
             detail={"target_lexicon_id": edge.target_lexicon_id},
         ) from ve
     except Exception as e:
-        raise RuntimeError(f"Failed to create etymology edge: {str(e)}") from e
+        raise RuntimeError(f"Failed to create etymology edge: {e!s}") from e

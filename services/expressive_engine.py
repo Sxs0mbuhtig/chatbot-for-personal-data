@@ -1,15 +1,14 @@
 import re
-import json
 import time
-import unicodedata2 as unicodedata
-from typing import Dict, List, Any, Optional
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from khmer_normalizer import (
+    KHMER_LEK_TO,
     clean_khmer_text,
     extract_echo_roots,
     get_independent_vowel_variants,
-    KHMER_LEK_TO,
 )
 
 # =====================================================================
@@ -51,7 +50,6 @@ FORMAL_CLASSICAL_PATTERNS = [r".*ឮ.*", r".*រឭក.*", r".*ឫស.*"]
 KNOWN_EXPRESSIVES = {
     "ឡេឡឺ",
     "ង៉ុក",
-    "ង៉ុក",
     "ក្រង៉ុក",
     "ង៉ក់",
     "ង៉ឺតង៉ក់",
@@ -72,7 +70,7 @@ KNOWN_EXPRESSIVES = {
 class RegisterAnalysis(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     primary_register: str = Field(..., description="Primary detected register category")
-    detected_registers: List[str] = Field(default_factory=list)
+    detected_registers: list[str] = Field(default_factory=list)
     confidence_score: float = Field(..., ge=0.0, le=1.0)
     etymology_type: str = Field(..., description="Language or structural origin")
 
@@ -88,17 +86,16 @@ class LinguisticContext(BaseModel):
     educational_explanation_km: str = Field(default="")
 
 
-
 class ExpressiveDigestionResult(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     input_raw: str
     normalized_root: str
     has_repetition: bool
-    phonetic_variants: List[str]
-    echo_roots: List[str]
+    phonetic_variants: list[str]
+    echo_roots: list[str]
     register_analysis: RegisterAnalysis
     linguistic_context: LinguisticContext
-    resolved_entry: Optional[Dict[str, Any]] = None
+    resolved_entry: dict[str, Any] | None = None
     is_known_term: bool = False
 
 
@@ -111,8 +108,8 @@ class TypesenseDocumentSchema(BaseModel):
     canonical_headword: str
     pos: str = "កិ.គុ."
     definition: str
-    synonyms: List[str] = Field(default_factory=list)
-    phonetic_variants: List[str] = Field(default_factory=list)
+    synonyms: list[str] = Field(default_factory=list)
+    phonetic_variants: list[str] = Field(default_factory=list)
     is_official_chuon_nath: bool = False
     source_title: str = "Khmer Modern Living Lexicon"
     sort_index: int = 0
@@ -128,9 +125,9 @@ class TypesenseDocumentSchema(BaseModel):
 
 
 class KhmerExpressiveEngine:
-    def __init__(self, known_lexicon_db: Optional[Dict[str, Dict[str, Any]]] = None):
+    def __init__(self, known_lexicon_db: dict[str, dict[str, Any]] | None = None):
         self.lexicon_db = known_lexicon_db or {}
-        self.unknown_telemetry: Dict[str, int] = {}
+        self.unknown_telemetry: dict[str, int] = {}
 
     def clean_text(self, text: str) -> str:
         """Normalizes Unicode (NFC) and strips invisible boundary chars."""
@@ -142,7 +139,7 @@ class KhmerExpressiveEngine:
 
     def generate_phonetic_variants(
         self, text: str, max_variants: int = 10
-    ) -> List[str]:
+    ) -> list[str]:
         """
         Generates phonetic variations based strictly on permitted modern/colloquial sets
         (such as ល <-> ឡ, independent vowels, and consonant shifters), keeping 'រ' strictly independent.
@@ -164,14 +161,14 @@ class KhmerExpressiveEngine:
                             variants.add(clean.replace(char, target))
 
         # 3. Handle Consonant Shifter Variations (៊ vs ៉)
-        for v in list(variants):
+        for v in variants:
             if "\u17c9" in v:  # ៉ -> ៊
                 variants.add(v.replace("\u17c9", "\u17ca"))
             if "\u17ca" in v:  # ៊ -> ៉
                 variants.add(v.replace("\u17ca", "\u17c9"))
 
         # 4. Re-apply independent vowel variants across generated phonetic variants
-        for v in list(variants):
+        for v in variants:
             for iv in get_independent_vowel_variants(v):
                 variants.add(iv)
 
@@ -348,8 +345,8 @@ expressive_engine = KhmerExpressiveEngine()
 
 
 def build_typesense_payload(
-    entry_data: Dict[str, Any], engine: Optional[KhmerExpressiveEngine] = None
-) -> Optional[Dict[str, Any]]:
+    entry_data: dict[str, Any], engine: KhmerExpressiveEngine | None = None
+) -> dict[str, Any] | None:
     """
     Transforms raw entries into fully bridged, searchable documents for Typesense.
     Rejects or cleans empty/punct-only definitions across the lexicon.

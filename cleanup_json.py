@@ -2,7 +2,8 @@ import json
 import os
 import time
 from datetime import datetime, timezone
-from services.lexicon import ts_client, COLLECTION_NAME
+
+from services.lexicon import COLLECTION_NAME, ts_client
 
 UNMATCHED_FILE = "unmatched_queries.json"
 

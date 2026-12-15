@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Generic, Optional, TypeVar
+from typing import Any, Generic, TypeVar
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -41,20 +42,20 @@ class LookupErrorReason(str, Enum):
 class ErrorPayload(BaseModel):
     code: str = Field(..., description="Deterministic reason code string")
     message: str = Field(..., description="Human-readable error summary")
-    detail: Optional[Any] = Field(default=None, description="Optional structured context")
+    detail: Any | None = Field(default=None, description="Optional structured context")
 
 
 class QueryResponseEnvelope(BaseModel, Generic[T]):
     outcome: QueryOutcome = Field(..., description="Deterministic request outcome")
-    reason: Optional[str] = Field(
+    reason: str | None = Field(
         default=None,
         description="Reason code when outcome is non-permitted or diagnostic",
     )
-    data: Optional[T] = Field(
+    data: T | None = Field(
         default=None,
         description="Response payload when outcome is permitted",
     )
-    error: Optional[ErrorPayload] = Field(
+    error: ErrorPayload | None = Field(
         default=None,
         description="Structured error details when outcome is non-permitted",
     )
@@ -145,7 +146,9 @@ def build_error_envelope(
         data=None,
         error=ErrorPayload(code=reason, message=message, detail=detail),
     )
-    return JSONResponse(status_code=status_code, content=envelope.model_dump(mode="json"))
+    return JSONResponse(
+        status_code=status_code, content=envelope.model_dump(mode="json")
+    )
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -172,7 +175,18 @@ def register_exception_handlers(app: FastAPI) -> None:
             reason=LookupErrorReason.SCHEMA_VALIDATION_FAILED.value,
             message="Request validation failed",
             status_code=422,
-            detail=[{**err, "ctx": {k: (str(v) if isinstance(v, BaseException) else v) for k, v in (err.get("ctx") or {}).items()}} if isinstance(err.get("ctx"), dict) else err for err in exc.errors()],
+            detail=[
+                {
+                    **err,
+                    "ctx": {
+                        k: (str(v) if isinstance(v, BaseException) else v)
+                        for k, v in (err.get("ctx") or {}).items()
+                    },
+                }
+                if isinstance(err.get("ctx"), dict)
+                else err
+                for err in exc.errors()
+            ],
         )
 
     @app.exception_handler(HTTPException)
@@ -195,7 +209,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             outcome = QueryOutcome.INTERNAL_ERROR
             reason = LookupErrorReason.UNEXPECTED_ERROR.value
 
-        message = exc.detail if isinstance(exc.detail, str) else f"HTTP {exc.status_code}"
+        message = (
+            exc.detail if isinstance(exc.detail, str) else f"HTTP {exc.status_code}"
+        )
         detail = None if isinstance(exc.detail, str) else exc.detail
         return build_error_envelope(
             outcome=outcome,

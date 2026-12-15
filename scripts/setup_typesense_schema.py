@@ -1,14 +1,36 @@
+from __future__ import annotations
+
+import argparse
+import logging
 import os
 import sys
-import typesense
+from typing import Any
 
-# Ensure parent directory is in sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+# Ensure repository root is importable when invoked directly as a script.
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+import typesense
 
 from app.config import settings
 
+logger = logging.getLogger("km_lexicon.typesense_schema")
 
-def get_typesense_client():
+SYNONYM_CLUSTERS: list[dict[str, Any]] = [
+    {
+        "id": "kamnot_orthography_cluster",
+        "synonyms": ["កំណត់ត្រា", "កំនត់ត្រា", "កម្នត់ត្រា"],
+    },
+    {"id": "kantrai_orthography_cluster", "synonyms": ["កន្ត្រៃ", "កន់ត្រៃ"]},
+    {"id": "chamnong_orthography_cluster", "synonyms": ["ចំណង់", "ចំនង់"]},
+    {"id": "damrong_orthography_cluster", "synonyms": ["តម្រង់", "ដំរង់"]},
+    {"id": "computer_orthography_cluster", "synonyms": ["កុំព្យូទ័រ", "កុមព្យូទ័រ"]},
+]
+
+
+def get_typesense_client() -> typesense.Client:
+    """Builds a Typesense client configured from application settings."""
     return typesense.Client(
         {
             "nodes": [
@@ -16,15 +38,16 @@ def get_typesense_client():
                     "host": settings.TYPESENSE_HOST,
                     "port": settings.TYPESENSE_PORT,
                     "protocol": "http",
-                }
+                },
             ],
             "api_key": settings.TYPESENSE_API_KEY,
             "connection_timeout_seconds": 5,
-        }
+        },
     )
 
 
-def get_schema_definition(collection_name: str = None) -> dict:
+def get_schema_definition(collection_name: str | None = None) -> dict[str, Any]:
+    """Returns the Typesense collection schema definition for Khmer lexicon entries."""
     name = collection_name or settings.TYPESENSE_COLLECTION
     return {
         "name": name,
@@ -66,50 +89,112 @@ def get_schema_definition(collection_name: str = None) -> dict:
     }
 
 
-SYNONYM_CLUSTERS = [
-    {
-        "id": "kamnot_orthography_cluster",
-        "synonyms": ["កំណត់ត្រា", "កំនត់ត្រា", "កម្នត់ត្រា"],
-    },
-    {"id": "kantrai_orthography_cluster", "synonyms": ["កន្ត្រៃ", "កន់ត្រៃ"]},
-    {"id": "chamnong_orthography_cluster", "synonyms": ["ចំណង់", "ចំនង់"]},
-    {"id": "damrong_orthography_cluster", "synonyms": ["តម្រង់", "ដំរង់"]},
-    {"id": "computer_orthography_cluster", "synonyms": ["កុំព្យូទ័រ", "កុមព្យូទ័រ"]},
-]
+def _sync_synonyms(client: typesense.Client, collection_name: str) -> bool:
+    """Upserts orthographic synonym clusters for the target collection."""
+    all_ok = True
+    for rule in SYNONYM_CLUSTERS:
+        syn_id = str(rule["id"])
+        payload = {"synonyms": list(rule["synonyms"])}
+        try:
+            client.collections[collection_name].synonyms.upsert(syn_id, payload)
+            logger.info("Registered synonym cluster: %s", syn_id)
+        except (
+            typesense.exceptions.TypesenseClientError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+        ) as err:
+            all_ok = False
+            logger.warning("Failed to register synonym '%s': %s", syn_id, err)
+    return all_ok
 
 
-def setup_typesense_collection(client=None, recreate: bool = False):
-    client = client or get_typesense_client()
-    collection_name = settings.TYPESENSE_COLLECTION
-    schema = get_schema_definition(collection_name)
+def setup_typesense_collection(
+    client: typesense.Client | None = None,
+    *,
+    recreate: bool = False,
+    collection_name: str | None = None,
+) -> bool:
+    """Creates or verifies the Typesense collection and registers orthographic synonyms."""
+    active_client = client if client is not None else get_typesense_client()
+    target_collection = collection_name or settings.TYPESENSE_COLLECTION
+    schema = get_schema_definition(target_collection)
 
     try:
         if recreate:
-            client.collections[collection_name].delete()
-            print(f"Deleted existing collection '{collection_name}'.")
-            client.collections.create(schema)
-            print(f"Created collection '{collection_name}'.")
+            try:
+                active_client.collections[target_collection].delete()
+                logger.info("Deleted existing collection '%s'.", target_collection)
+            except typesense.exceptions.ObjectNotFound:
+                logger.info(
+                    "Collection '%s' did not exist before recreate; proceeding to create.",
+                    target_collection,
+                )
+            active_client.collections.create(schema)
+            logger.info("Created collection '%s'.", target_collection)
         else:
-            client.collections[collection_name].retrieve()
-            print(f"Collection '{collection_name}' already exists.")
+            active_client.collections[target_collection].retrieve()
+            logger.info("Collection '%s' already exists.", target_collection)
     except typesense.exceptions.ObjectNotFound:
-        client.collections.create(schema)
-        print(f"Created collection '{collection_name}'.")
-    except Exception as e:
-        print(f"Typesense connection warning: {e}")
+        try:
+            active_client.collections.create(schema)
+            logger.info("Created collection '%s'.", target_collection)
+        except (
+            typesense.exceptions.TypesenseClientError,
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+        ) as err:
+            logger.error(
+                "Failed creating collection '%s': %s",
+                target_collection,
+                err,
+            )
+            return False
+    except (
+        typesense.exceptions.TypesenseClientError,
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+    ) as err:
+        logger.warning("Typesense connection warning: %s", err)
         return False
 
-    for rule in SYNONYM_CLUSTERS:
-        syn_id = rule["id"]
-        payload = {"synonyms": rule["synonyms"]}
-        try:
-            client.collections[collection_name].synonyms.upsert(syn_id, payload)
-            print(f"Registered synonym cluster: {syn_id}")
-        except Exception as e:
-            print(f"Failed to register synonym '{syn_id}': {e}")
+    return _sync_synonyms(active_client, target_collection)
 
-    return True
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Initialize or verify Typesense collection schema and Khmer synonyms.",
+    )
+    parser.add_argument(
+        "--recreate",
+        action="store_true",
+        help="Delete and recreate the target collection before registering synonyms.",
+    )
+    parser.add_argument(
+        "--collection",
+        default=None,
+        help="Optional collection name override (defaults to settings.TYPESENSE_COLLECTION).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    args = _parse_args(argv)
+    ok = setup_typesense_collection(
+        recreate=args.recreate,
+        collection_name=args.collection,
+    )
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    setup_typesense_collection(recreate=False)
+    raise SystemExit(main())

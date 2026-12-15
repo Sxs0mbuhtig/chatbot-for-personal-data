@@ -15,11 +15,11 @@ A single-key fallback is also supported via the legacy ``GEMINI_API_KEY``
 variable for backward-compatibility.
 """
 
+import logging
+import math
 import os
 import time
-import math
-import logging
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ class GeminiKeyRotator:
     is exhausted it re-raises the last error.
     """
 
-    def __init__(self, keys: Optional[list[str]] = None, throttle_delay: float = 0.0):
+    def __init__(self, keys: list[str] | None = None, throttle_delay: float = 0.0):
         self._keys: list[str] = keys if keys is not None else _load_keys()
         if not self._keys:
             logger.warning(
@@ -105,17 +105,14 @@ class GeminiKeyRotator:
             return True
 
         # Subclass name hints (e.g. ResourceExhausted, TooManyRequests)
-        if "ResourceExhausted" in cls_name or "TooManyRequests" in cls_name:
-            return True
-
-        return False
+        return "ResourceExhausted" in cls_name or "TooManyRequests" in cls_name
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
 
     @property
-    def current_key(self) -> Optional[str]:
+    def current_key(self) -> str | None:
         """The API key that will be used on the next request."""
         if not self._keys:
             return None
@@ -150,7 +147,7 @@ class GeminiKeyRotator:
                 "[GeminiKeyRotator] Cannot call generate_content: no API keys configured."
             )
 
-        last_exc: Optional[Exception] = None
+        last_exc: Exception | None = None
         # Attempt each key at most once per call
         for attempt in range(len(self._keys)):
             key = self._keys[self._index % len(self._keys)]
@@ -219,7 +216,7 @@ class GeminiKeyRotator:
                 "[GeminiKeyRotator] Cannot call generate_embedding: no API keys configured."
             )
 
-        last_exc: Optional[Exception] = None
+        last_exc: Exception | None = None
         for attempt in range(len(self._keys)):
             key = self._keys[self._index % len(self._keys)]
             try:

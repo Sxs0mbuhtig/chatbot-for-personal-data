@@ -1,10 +1,14 @@
-from scripts.setup_typesense_schema import get_typesense_client as _canon_get_typesense_client
-import os
-import json
 import asyncio
+import json
+import os
+
 import aiosqlite
 import typesense
 from dotenv import load_dotenv
+
+from scripts.setup_typesense_schema import (
+    get_typesense_client as _canon_get_typesense_client,
+)
 
 load_dotenv()
 

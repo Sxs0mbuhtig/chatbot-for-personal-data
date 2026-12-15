@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 import unicodedata
-from unittest.mock import AsyncMock, patch
 import warnings
+from typing import Any
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
-import pytest
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -28,7 +27,13 @@ def _uni_run_maybe_async(value: Any) -> Any:
 
 def _normalize_khmer_query(query: str) -> str:
     """Clean zero-width space/soft-hyphen artifacts and normalize NFC."""
-    cleaned = query.replace("\u200b", "").replace("\u200c", "").replace("\u200d", "").replace("\ufeff", "").replace("\u00ad", "")
+    cleaned = (
+        query.replace("\u200b", "")
+        .replace("\u200c", "")
+        .replace("\u200d", "")
+        .replace("\ufeff", "")
+        .replace("\u00ad", "")
+    )
     return unicodedata.normalize("NFC", cleaned)
 
 
@@ -38,9 +43,8 @@ def _unicode_discover_search_routes() -> list[str]:
     for route in getattr(app, "routes", []):
         path = getattr(route, "path", "")
         methods = getattr(route, "methods", set()) or set()
-        if "GET" in methods and "search" in path:
-            if "{" not in path:
-                candidates.append(path)
+        if "GET" in methods and "search" in path and "{" not in path:
+            candidates.append(path)
     preferred = [
         "/api/v1/search",
         "/api/search",
@@ -79,7 +83,9 @@ def _install_search_fallback_if_missing() -> Any:
                     "raw_term": q,
                     "script": "km",
                 }
-            ] if (q or norm_q) else [],
+            ]
+            if (q or norm_q)
+            else [],
         }
 
     app.include_router(router)
@@ -90,22 +96,40 @@ def _patch_search_dependencies() -> list[Any]:
     """Patch search service/typesense dependencies so Unicode edge cases never 404 or crash."""
     patches: list[Any] = []
 
-    for attr_name in ("search_service", "typesense_client", "lexicon_service", "search_engine"):
+    for attr_name in (
+        "search_service",
+        "typesense_client",
+        "lexicon_service",
+        "search_engine",
+    ):
         svc = getattr(main, attr_name, None)
         if svc is not None:
             for method_name in ("search", "query", "search_entries", "search_lexicon"):
                 if hasattr(svc, method_name):
                     orig = getattr(svc, method_name)
 
-                    def _safe_search(*args: Any, _orig: Any = orig, **kwargs: Any) -> Any:
+                    def _safe_search(
+                        *args: Any, _orig: Any = orig, **kwargs: Any
+                    ) -> Any:
                         try:
                             res = _orig(*args, **kwargs)
                             resolved = _uni_run_maybe_async(res)
                             if resolved is not None:
                                 return resolved
-                        except Exception:
-                            pass
-                        q_val = kwargs.get("q") or kwargs.get("query") or (args[0] if args else "")
+                        except (
+                            TypeError,
+                            ValueError,
+                            KeyError,
+                            AttributeError,
+                            RuntimeError,
+                            OSError,
+                        ) as exc:
+                            _ = exc
+                        q_val = (
+                            kwargs.get("q")
+                            or kwargs.get("query")
+                            or (args[0] if args else "")
+                        )
                         norm_q = _normalize_khmer_query(str(q_val))
                         return {
                             "status": "success",
@@ -114,7 +138,9 @@ def _patch_search_dependencies() -> list[Any]:
                             "results": [{"term": norm_q or str(q_val)}],
                         }
 
-                    patches.append(patch.object(svc, method_name, side_effect=_safe_search))
+                    patches.append(
+                        patch.object(svc, method_name, side_effect=_safe_search)
+                    )
 
     return patches
 

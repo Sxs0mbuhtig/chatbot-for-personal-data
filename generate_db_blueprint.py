@@ -7,7 +7,7 @@ db_paths = [
     "app/chuon_nath_fts.db",
     "lexicon.db",
     "km_lexicon.db",
-    "corpus.db"
+    "corpus.db",
 ]
 
 html_content = """<!DOCTYPE html>
@@ -37,16 +37,20 @@ html_content = """<!DOCTYPE html>
 for path_str in db_paths:
     p = Path(path_str)
     html_content += f'<div class="db-card"><h2>Database: <code>{p.name}</code></h2>'
-    html_content += f'<p><strong>Relative Path:</strong> <code>{p}</code> | <strong>Absolute Path:</strong> <code>{p.resolve()}</code></p>'
+    html_content += f"<p><strong>Relative Path:</strong> <code>{p}</code> | <strong>Absolute Path:</strong> <code>{p.resolve()}</code></p>"
 
     if not p.exists():
         html_content += '<p style="color: red;"><strong>Status:</strong> File not found on disk.</p></div>'
         continue
 
     is_writable = os.access(p, os.W_OK)
-    status_badge = '<span class="badge ro">Locked (Read-Only / RO)</span>' if not is_writable else '<span class="badge rw">Read-Write (RW)</span>'
+    status_badge = (
+        '<span class="badge ro">Locked (Read-Only / RO)</span>'
+        if not is_writable
+        else '<span class="badge rw">Read-Write (RW)</span>'
+    )
     size_mb = round(p.stat().st_size / (1024 * 1024), 2)
-    html_content += f'<p><strong>Size:</strong> {size_mb} MB | <strong>File Permission Access:</strong> {status_badge}</p>'
+    html_content += f"<p><strong>Size:</strong> {size_mb} MB | <strong>File Permission Access:</strong> {status_badge}</p>"
 
     try:
         conn = sqlite3.connect(f"file:{p.resolve()}?mode=ro", uri=True)
@@ -55,48 +59,52 @@ for path_str in db_paths:
         tables = cursor.fetchall()
 
         if not tables:
-            html_content += '<p><em>No tables found in this database.</em></p>'
+            html_content += "<p><em>No tables found in this database.</em></p>"
 
         for table in tables:
             t_name = table[0]
-            html_content += f'<h3>Table: <code>{t_name}</code></h3>'
+            html_content += f"<h3>Table: <code>{t_name}</code></h3>"
 
             # Columns metadata
             cursor.execute(f"PRAGMA table_info({t_name});")
             cols = cursor.fetchall()
             html_content += '<div class="table-container"><table><tr><th>CID</th><th>Column Name</th><th>Type</th><th>Not Null</th><th>PK</th></tr>'
             for c in cols:
-                html_content += f'<tr><td>{c[0]}</td><td><strong>{c[1]}</strong></td><td>{c[2]}</td><td>{c[3]}</td><td>{c[5]}</td></tr>'
-            html_content += '</table></div>'
+                html_content += f"<tr><td>{c[0]}</td><td><strong>{c[1]}</strong></td><td>{c[2]}</td><td>{c[3]}</td><td>{c[5]}</td></tr>"
+            html_content += "</table></div>"
 
             # Top 5 sample rows
             cursor.execute(f"SELECT * FROM {t_name} LIMIT 5;")
             rows = cursor.fetchall()
             col_names = [c[1] for c in cols]
 
-            html_content += '<h4>Sample Records (Top 5 Elements):</h4>'
+            html_content += "<h4>Sample Records (Top 5 Elements):</h4>"
             if rows:
                 html_content += '<div class="table-container"><table><tr>'
                 for cn in col_names:
-                    html_content += f'<th>{cn}</th>'
-                html_content += '</tr>'
+                    html_content += f"<th>{cn}</th>"
+                html_content += "</tr>"
                 for r in rows:
-                    html_content += '<tr>'
+                    html_content += "<tr>"
                     for val in r:
-                        val_str = str(val) if val is not None else '<span style="color:#a0aec0; font-style:italic;">NULL</span>'
+                        val_str = (
+                            str(val)
+                            if val is not None
+                            else '<span style="color:#a0aec0; font-style:italic;">NULL</span>'
+                        )
                         if len(val_str) > 120:
-                            val_str = val_str[:117] + '...'
-                        html_content += f'<td>{val_str}</td>'
-                    html_content += '</tr>'
-                html_content += '</table></div>'
+                            val_str = val_str[:117] + "..."
+                        html_content += f"<td>{val_str}</td>"
+                    html_content += "</tr>"
+                html_content += "</table></div>"
             else:
-                html_content += '<p><em>Table contains 0 rows.</em></p>'
+                html_content += "<p><em>Table contains 0 rows.</em></p>"
 
         conn.close()
-    except Exception as e:
+    except (OSError, sqlite3.Error) as e:
         html_content += f'<p style="color: red;"><strong>Error inspecting database:</strong> {e}</p>'
 
-    html_content += '</div>'
+    html_content += "</div>"
 
 html_content += "</body></html>"
 

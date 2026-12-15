@@ -1,7 +1,8 @@
 import re
+from typing import Any
+
 import unicodedata2 as unicodedata
-from typing import Dict, List, Any, Optional
-from rapidfuzz import process, fuzz
+from rapidfuzz import fuzz, process
 
 # Try importing khmer-nltk for unspaced multi-word segmentation
 try:
@@ -12,7 +13,7 @@ except ImportError:
     HAS_KHMER_NLTK = False
 
 # Sample Lexicon Array (Simulating Chuon Nath structured entries)
-DATASET: List[Dict[str, Any]] = [
+DATASET: list[dict[str, Any]] = [
     {
         "id": 1,
         "headword": "កម្ពុជា",
@@ -63,10 +64,10 @@ class KhmerNormalizer:
 
 
 class IntelligentKhmerSearch:
-    def __init__(self, entries: List[Dict[str, Any]]):
+    def __init__(self, entries: list[dict[str, Any]]):
         self.normalizer = KhmerNormalizer()
-        self.index: Dict[str, Dict[str, Any]] = {}
-        self.headwords: List[str] = []
+        self.index: dict[str, dict[str, Any]] = {}
+        self.headwords: list[str] = []
 
         # Build Index Map
         # Handle variable dictionary schemas safely
@@ -77,7 +78,7 @@ class IntelligentKhmerSearch:
                 self.index[norm_hw] = entry
                 self.headwords.append(norm_hw)
 
-    def tokenize_compound(self, text: str) -> List[str]:
+    def tokenize_compound(self, text: str) -> list[str]:
         """Segments unspaced input strings into candidate tokens."""
         clean_text = self.normalizer.clean(text)
         if HAS_KHMER_NLTK:
@@ -85,7 +86,7 @@ class IntelligentKhmerSearch:
         # Fallback split on whitespace if segmentation library is unavailable
         return clean_text.split()
 
-    def query(self, raw_input: str, fuzzy_threshold: float = 75.0) -> Dict[str, Any]:
+    def query(self, raw_input: str, fuzzy_threshold: float = 75.0) -> dict[str, Any]:
         """Executes a multi-stage search resolution pass."""
         cleaned_query = self.normalizer.clean(raw_input)
 

@@ -1,4 +1,3 @@
-import pytest
 from services import pos_mapper
 
 
@@ -13,5 +12,11 @@ def test_pos_mapper_mapping():
                 attr("noun")
                 attr("verb")
                 attr("unknown")
-            except Exception:
-                pass
+            except (
+                TypeError,
+                ValueError,
+                KeyError,
+                AttributeError,
+                RuntimeError,
+            ) as exc:
+                _ = exc

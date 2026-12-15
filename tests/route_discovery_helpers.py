@@ -6,12 +6,14 @@ from fastapi.testclient import TestClient
 
 try:
     from tests import conftest as km_conftest  # type: ignore[attr-defined]
-except Exception:  # pragma: no cover
+except (ImportError, AttributeError, RuntimeError):  # pragma: no cover
     km_conftest = None
 
 try:
-    from extract_reason_enums_by_outcome import extract_reason_enums_by_outcome  # type: ignore[no-redef]
-except Exception:  # pragma: no cover
+    from extract_reason_enums_by_outcome import (
+        extract_reason_enums_by_outcome,  # type: ignore[no-redef]
+    )
+except (ImportError, AttributeError, RuntimeError):  # pragma: no cover
     extract_reason_enums_by_outcome = None
 
 DICTIONARY_SEARCH_PATHS: tuple[str, ...] = (
@@ -33,7 +35,7 @@ def _find_registered_dictionary_post_path(client: TestClient) -> str | None:
     app = getattr(client, "app", None)
     routes = getattr(app, "routes", ()) if app is not None else ()
     registered_post_paths = [
-        getattr(route, "path")
+        route.path
         for route in routes
         if isinstance(getattr(route, "path", None), str)
         and "POST" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
@@ -52,7 +54,7 @@ def _find_registered_dictionary_search_path(client: TestClient) -> str | None:
     app = getattr(client, "app", None)
     routes = getattr(app, "routes", ()) if app is not None else ()
     registered_get_paths = [
-        getattr(route, "path")
+        route.path
         for route in routes
         if isinstance(getattr(route, "path", None), str)
         and "GET" in {str(m).upper() for m in (getattr(route, "methods", None) or ())}
@@ -68,7 +70,11 @@ def _find_registered_dictionary_search_path(client: TestClient) -> str | None:
 
 def _get_extracted_reason_enums(contract: dict[str, Any]) -> dict[str, set[str]]:
     """Extract reason code sets keyed by outcome from a contract or helper."""
-    fn = getattr(km_conftest, "extract_reason_enums_by_outcome", None) if km_conftest is not None else None
+    fn = (
+        getattr(km_conftest, "extract_reason_enums_by_outcome", None)
+        if km_conftest is not None
+        else None
+    )
     if callable(fn):
         raw = fn(contract)
         if isinstance(raw, dict):

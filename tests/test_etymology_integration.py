@@ -1,5 +1,5 @@
-import pytest
 from fastapi.testclient import TestClient
+
 from main import app
 
 client = TestClient(app)
@@ -16,5 +16,7 @@ def test_etymology_integration_lineage_endpoint():
 
 def test_etymology_integration_lineage_not_found():
     """Test etymology lineage query for a nonexistent lemma."""
-    response = client.get("/api/v1/etymology/lineage", params={"term": "unknown_root_abc"})
+    response = client.get(
+        "/api/v1/etymology/lineage", params={"term": "unknown_root_abc"}
+    )
     assert response.status_code in [404, 200]

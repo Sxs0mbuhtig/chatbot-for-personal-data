@@ -5,9 +5,9 @@ import hashlib
 import os
 import time
 from collections import defaultdict, deque
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Deque, Dict, Iterable, Optional, Tuple
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -49,12 +49,14 @@ class TierPolicy:
             raise ValueError("sustained_window_seconds must be > 0")
 
 
-def build_default_tier_policies_from_env() -> Dict[ClientTier, TierPolicy]:
+def build_default_tier_policies_from_env() -> dict[ClientTier, TierPolicy]:
     """Build tier burst + sustained policies from environment variables with safe defaults."""
     return {
         ClientTier.SANDBOX: TierPolicy(
             burst_limit=int(os.getenv("RATE_LIMIT_SANDBOX_BURST", "10")),
-            burst_window_seconds=float(os.getenv("RATE_LIMIT_SANDBOX_BURST_WINDOW", "5.0")),
+            burst_window_seconds=float(
+                os.getenv("RATE_LIMIT_SANDBOX_BURST_WINDOW", "5.0")
+            ),
             sustained_limit=int(os.getenv("RATE_LIMIT_SANDBOX_SUSTAINED", "60")),
             sustained_window_seconds=float(
                 os.getenv("RATE_LIMIT_SANDBOX_SUSTAINED_WINDOW", "60.0")
@@ -62,7 +64,9 @@ def build_default_tier_policies_from_env() -> Dict[ClientTier, TierPolicy]:
         ),
         ClientTier.ACADEMIC: TierPolicy(
             burst_limit=int(os.getenv("RATE_LIMIT_ACADEMIC_BURST", "30")),
-            burst_window_seconds=float(os.getenv("RATE_LIMIT_ACADEMIC_BURST_WINDOW", "5.0")),
+            burst_window_seconds=float(
+                os.getenv("RATE_LIMIT_ACADEMIC_BURST_WINDOW", "5.0")
+            ),
             sustained_limit=int(os.getenv("RATE_LIMIT_ACADEMIC_SUSTAINED", "300")),
             sustained_window_seconds=float(
                 os.getenv("RATE_LIMIT_ACADEMIC_SUSTAINED_WINDOW", "60.0")
@@ -70,7 +74,9 @@ def build_default_tier_policies_from_env() -> Dict[ClientTier, TierPolicy]:
         ),
         ClientTier.DEVELOPER: TierPolicy(
             burst_limit=int(os.getenv("RATE_LIMIT_DEVELOPER_BURST", "60")),
-            burst_window_seconds=float(os.getenv("RATE_LIMIT_DEVELOPER_BURST_WINDOW", "5.0")),
+            burst_window_seconds=float(
+                os.getenv("RATE_LIMIT_DEVELOPER_BURST_WINDOW", "5.0")
+            ),
             sustained_limit=int(os.getenv("RATE_LIMIT_DEVELOPER_SUSTAINED", "900")),
             sustained_window_seconds=float(
                 os.getenv("RATE_LIMIT_DEVELOPER_SUSTAINED_WINDOW", "60.0")
@@ -96,7 +102,9 @@ def extract_client_ip(
     trusted_proxies: Iterable[str] = ("127.0.0.1", "::1", "192.168.200.1"),
 ) -> str:
     """Extract client IP, honoring forwarded headers only from trusted proxies."""
-    peer_ip = request.client.host if request.client and request.client.host else "unknown"
+    peer_ip = (
+        request.client.host if request.client and request.client.host else "unknown"
+    )
     trusted_set = {ip.strip() for ip in trusted_proxies if ip and ip.strip()}
 
     if peer_ip in trusted_set:
@@ -117,7 +125,7 @@ def resolve_client_tier_and_key(
     trusted_proxies: Iterable[str] = ("127.0.0.1", "::1", "192.168.200.1"),
     *,
     allow_tier_header_override: bool = False,
-) -> Tuple[ClientTier, str]:
+) -> tuple[ClientTier, str]:
     """
     Resolve caller tier and rate-limit bucket key:
     - API key (`X-API-Key` or `Authorization: Bearer`):
@@ -126,7 +134,9 @@ def resolve_client_tier_and_key(
     - Optional explicit tier header (`X-Client-Tier`) only when explicitly enabled
     - Default: unauthenticated SANDBOX keyed by resolved client IP (`sandbox:<ip>`)
     """
-    credential = (request.headers.get("X-API-Key") or "").strip() or _extract_bearer_token(request)
+    credential = (
+        request.headers.get("X-API-Key") or ""
+    ).strip() or _extract_bearer_token(request)
     if credential:
         lower_key = credential.lower()
         fp = _key_fingerprint(credential)
@@ -157,9 +167,9 @@ class PublicRateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(
         self,
         app,
-        policies: Optional[Dict[ClientTier, TierPolicy]] = None,
+        policies: dict[ClientTier, TierPolicy] | None = None,
         trusted_proxies: Iterable[str] = ("127.0.0.1", "::1", "192.168.200.1"),
-        bypass_prefixes: Tuple[str, ...] = (
+        bypass_prefixes: tuple[str, ...] = (
             "/api/v1/admin/curate-telemetry",
             "/api/v1/events/trigger",
             "/api/v1/batch",
@@ -181,18 +191,23 @@ class PublicRateLimitMiddleware(BaseHTTPMiddleware):
         self.bypass_prefixes = tuple(bypass_prefixes)
         self._clock = clock
         self._allow_tier_header_override = allow_tier_header_override
-        self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
+        self._buckets: dict[str, deque[float]] = defaultdict(deque)
         self._lock = asyncio.Lock()
 
     def _is_internal_or_bypassed(self, path: str) -> bool:
-        return path in {"/health", "/healthz", "/metrics"} or any(path.startswith(prefix) for prefix in self.bypass_prefixes)
+        return path in {"/health", "/healthz", "/metrics"} or any(
+            path.startswith(prefix) for prefix in self.bypass_prefixes
+        )
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
         path = request.url.path
-        if os.getenv("PYTEST_CURRENT_TEST") and os.getenv("KM_TEST_ENFORCE_RATE_LIMIT") != "1":
+        if (
+            os.getenv("PYTEST_CURRENT_TEST")
+            and os.getenv("KM_TEST_ENFORCE_RATE_LIMIT") != "1"
+        ):
             return await call_next(request)
         if request.method == "OPTIONS" or self._is_internal_or_bypassed(path):
-                return await call_next(request)
+            return await call_next(request)
 
         tier, bucket_key = resolve_client_tier_and_key(
             request,
@@ -202,14 +217,16 @@ class PublicRateLimitMiddleware(BaseHTTPMiddleware):
         policy = self.policies.get(tier, self.policies[ClientTier.SANDBOX])
         now = self._clock()
 
-        retry_after_seconds: Optional[int] = None
-        limit_scope: Optional[str] = None
+        retry_after_seconds: int | None = None
+        limit_scope: str | None = None
         remaining_sustained: int = policy.sustained_limit
         remaining_burst: int = policy.burst_limit
 
         async with self._lock:
             timestamps = self._buckets[bucket_key]
-            max_window = max(policy.burst_window_seconds, policy.sustained_window_seconds)
+            max_window = max(
+                policy.burst_window_seconds, policy.sustained_window_seconds
+            )
             cutoff = now - max_window
             while timestamps and timestamps[0] <= cutoff:
                 timestamps.popleft()
@@ -228,12 +245,16 @@ class PublicRateLimitMiddleware(BaseHTTPMiddleware):
             elif sustained_count >= policy.sustained_limit:
                 oldest_in_sustained = timestamps[0]
                 retry_after_seconds = max(
-                    1, int(policy.sustained_window_seconds - (now - oldest_in_sustained)) + 1
+                    1,
+                    int(policy.sustained_window_seconds - (now - oldest_in_sustained))
+                    + 1,
                 )
                 limit_scope = "sustained"
             else:
                 timestamps.append(now)
-                remaining_sustained = max(0, policy.sustained_limit - (sustained_count + 1))
+                remaining_sustained = max(
+                    0, policy.sustained_limit - (sustained_count + 1)
+                )
                 remaining_burst = max(0, policy.burst_limit - (burst_count + 1))
 
             if not timestamps:
@@ -284,11 +305,11 @@ class PublicRateLimitMiddleware(BaseHTTPMiddleware):
 def attach_public_rate_limiter(
     app: FastAPI,
     *,
-    enabled: Optional[bool] = None,
-    policies: Optional[Dict[ClientTier, TierPolicy]] = None,
-    trusted_proxies: Optional[Iterable[str]] = None,
-    bypass_prefixes: Optional[Iterable[str]] = None,
-    clock: Optional[Callable[[], float]] = None,
+    enabled: bool | None = None,
+    policies: dict[ClientTier, TierPolicy] | None = None,
+    trusted_proxies: Iterable[str] | None = None,
+    bypass_prefixes: Iterable[str] | None = None,
+    clock: Callable[[], float] | None = None,
     allow_tier_header_override: bool = False,
 ) -> FastAPI:
     """
@@ -306,8 +327,10 @@ def attach_public_rate_limiter(
     if not enabled:
         return app
 
-    resolved_policies = policies if policies is not None else build_default_tier_policies_from_env()
-    kwargs: Dict[str, object] = {"policies": resolved_policies}
+    resolved_policies = (
+        policies if policies is not None else build_default_tier_policies_from_env()
+    )
+    kwargs: dict[str, object] = {"policies": resolved_policies}
     if trusted_proxies is not None:
         kwargs["trusted_proxies"] = tuple(trusted_proxies)
     if bypass_prefixes is not None:

@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 import conftest as km_conftest
+import pytest
 
 _CAPTURED_SESSION_CONTRACT_IDS: list[int] = []
 
@@ -18,9 +17,9 @@ def test_openapi_contract_fixture_loads_valid_contract_first_call(
     assert "openapi" in openapi_contract or "swagger" in openapi_contract, (
         "Expected OpenAPI version header ('openapi' or 'swagger') in contract"
     )
-    assert "paths" in openapi_contract and isinstance(openapi_contract["paths"], dict), (
-        "Expected 'paths' mapping in openapi_contract"
-    )
+    assert "paths" in openapi_contract and isinstance(
+        openapi_contract["paths"], dict
+    ), "Expected 'paths' mapping in openapi_contract"
 
     _CAPTURED_SESSION_CONTRACT_IDS.append(id(openapi_contract))
 
@@ -46,18 +45,33 @@ def test_contract_loader_avoids_redundant_reparsing_when_cached(
     for loader_name in ("load_openapi_contract", "get_openapi_contract"):
         loader_fn = getattr(km_conftest, loader_name, None)
         if callable(loader_fn):
-            def _wrapped_loader(*args: Any, **kwargs: Any) -> Any:
+
+            def _wrapped_loader(
+                *args: Any,
+                _loader_fn: Any = loader_fn,
+                **kwargs: Any,
+            ) -> Any:
                 nonlocal parse_calls
                 parse_calls += 1
-                return loader_fn(*args, **kwargs)
+                return _loader_fn(*args, **kwargs)
 
             monkeypatch.setattr(km_conftest, loader_name, _wrapped_loader)
-            first_result = km_conftest.load_openapi_contract() if loader_name == "load_openapi_contract" else km_conftest.get_openapi_contract()
-            second_result = km_conftest.load_openapi_contract() if loader_name == "load_openapi_contract" else km_conftest.get_openapi_contract()
+            first_result = (
+                km_conftest.load_openapi_contract()
+                if loader_name == "load_openapi_contract"
+                else km_conftest.get_openapi_contract()
+            )
+            second_result = (
+                km_conftest.load_openapi_contract()
+                if loader_name == "load_openapi_contract"
+                else km_conftest.get_openapi_contract()
+            )
 
             assert first_result is second_result
             assert first_result == openapi_contract
-            assert parse_calls == 2  # wrapper invoked twice; underlying cache should avoid disk re-parse
+            assert (
+                parse_calls == 2
+            )  # wrapper invoked twice; underlying cache should avoid disk re-parse
             return
 
     # Fallback check when conftest exposes the fixture directly without a separate public getter

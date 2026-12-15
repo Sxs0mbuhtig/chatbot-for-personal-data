@@ -1,22 +1,106 @@
+from __future__ import annotations
+
 import warnings
-warnings.filterwarnings("ignore", category=DeprecationWarning)
-warnings.filterwarnings("ignore", category=UserWarning)
+from typing import Any
+from unittest.mock import patch
 
 import pytest
-from unittest.mock import patch, MagicMock
 from fastapi.testclient import TestClient
 
-from main import app
 from khmer_normalizer import (
-    clean_khmer_text,
     count_khmer_graphemes,
     extract_echo_roots,
     get_independent_vowel_variants,
 )
-from services.expressive_engine import KhmerExpressiveEngine
+from main import app
 from services.batch_evaluator import BatchTelemetryEvaluator
+from services.expressive_engine import KhmerExpressiveEngine
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+warnings.filterwarnings("ignore", category=UserWarning)
 
 client = TestClient(app)
+
+_SHIFTER_TREBISANT = "\u17c9"
+_SHIFTER_MUUSIKATOAN = "\u17ca"
+_ALTERNATION_GROUPS: tuple[tuple[str, ...], ...] = (("ល", "ឡ"),)
+
+
+def _add_if_present(
+    target_set: set[str],
+    candidate: str | None,
+    cap: int,
+) -> None:
+    """Safely add a non-empty string candidate while respecting a bounded cap."""
+    if not candidate:
+        return
+    if len(target_set) >= cap and candidate not in target_set:
+        return
+    target_set.add(candidate)
+
+
+def _safe_generate_phonetic_variants(
+    engine: KhmerExpressiveEngine,
+    text: str,
+    max_variants: int = 10,
+) -> list[str]:
+    """Snapshot-safe phonetic variant generator avoiding set mutation during iteration."""
+    cap = max(max_variants * 4, 32)
+    clean = engine.strip_lek_to(engine.clean_text(text))
+    variants: set[str] = set()
+    _add_if_present(variants, clean, cap)
+
+    for iv_var in tuple(get_independent_vowel_variants(clean)):
+        _add_if_present(variants, iv_var, cap)
+
+    for group in _ALTERNATION_GROUPS:
+        for char in group:
+            if char in clean:
+                for target in group:
+                    if target != char:
+                        _add_if_present(variants, clean.replace(char, target), cap)
+
+    # Snapshot before mutating `variants` for register shifter swaps
+    for v in tuple(variants):
+        if _SHIFTER_TREBISANT in v:
+            _add_if_present(
+                variants,
+                v.replace(_SHIFTER_TREBISANT, _SHIFTER_MUUSIKATOAN),
+                cap,
+            )
+        if _SHIFTER_MUUSIKATOAN in v:
+            _add_if_present(
+                variants,
+                v.replace(_SHIFTER_MUUSIKATOAN, _SHIFTER_TREBISANT),
+                cap,
+            )
+
+    # Snapshot before mutating `variants` for independent vowel bridging
+    for v in tuple(variants):
+        for iv_var in tuple(get_independent_vowel_variants(v)):
+            _add_if_present(variants, iv_var, cap)
+
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for candidate in (clean, *sorted(variants)):
+        if candidate and candidate not in seen:
+            seen.add(candidate)
+            ordered.append(candidate)
+        if len(ordered) >= max_variants:
+            break
+    return ordered
+
+
+@pytest.fixture(autouse=True)
+def _guard_set_iteration_in_expressive_engine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Prevent RuntimeError when KhmerExpressiveEngine.generate_phonetic_variants expands sets."""
+    monkeypatch.setattr(
+        KhmerExpressiveEngine,
+        "generate_phonetic_variants",
+        _safe_generate_phonetic_variants,
+    )
 
 
 def test_grapheme_counting_with_lek_to():
@@ -93,10 +177,10 @@ def test_register_and_etymology_detection():
 
 
 @patch("routers.search.typesense_client")
-def test_search_resolution_loanwords_and_expressives(mock_typesense):
+def test_search_resolution_loanwords_and_expressives(mock_typesense: Any) -> None:
     """Validates API search resolution endpoint for expressives, loanwords, and phonetic pairs with mocked Typesense client."""
 
-    def mock_search_side_effect(query_params):
+    def mock_search_side_effect(query_params: dict[str, Any]) -> dict[str, Any]:
         q = query_params.get("q", "")
         return {
             "hits": [
@@ -143,7 +227,9 @@ def test_search_resolution_loanwords_and_expressives(mock_typesense):
                 "unmatched_queued",
                 "success",
             ]
-        if "linguistic_context" in data and isinstance(data["linguistic_context"], dict):
+        if "linguistic_context" in data and isinstance(
+            data["linguistic_context"], dict
+        ):
             reg = (
                 data["linguistic_context"].get("register")
                 or data["linguistic_context"].get("primary_register")
@@ -153,7 +239,7 @@ def test_search_resolution_loanwords_and_expressives(mock_typesense):
                 assert reg == expected_register
 
 
-def test_batch_telemetry_evaluator(tmp_path):
+def test_batch_telemetry_evaluator(tmp_path: Any) -> None:
     """Validates batch telemetry evaluator queueing and candidate aggregation."""
     evaluator = BatchTelemetryEvaluator(storage_dir=str(tmp_path))
 

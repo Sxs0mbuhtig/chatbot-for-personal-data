@@ -1,8 +1,8 @@
 import asyncio
 import logging
 import random
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
+
 import httpx
 
 logger = logging.getLogger("km_lexicon.crawler")
@@ -19,8 +19,8 @@ class DomainRateLimiter:
 
     def __init__(self, default_delay: float = 2.0):
         self.default_delay = default_delay
-        self.last_access: Dict[str, float] = {}
-        self.locks: Dict[str, asyncio.Lock] = {}
+        self.last_access: dict[str, float] = {}
+        self.locks: dict[str, asyncio.Lock] = {}
         self._global_lock = asyncio.Lock()
 
     async def _get_lock(self, domain: str) -> asyncio.Lock:
@@ -43,12 +43,19 @@ class DomainRateLimiter:
 class AsyncCorpusCrawler:
     """Asynchronous crawler for fetching public Khmer text sources with domain rate-limiting."""
 
-    def __init__(self, concurrency_limit: int = 5, request_delay: float = 2.0, timeout: float = 30.0):
+    def __init__(
+        self,
+        concurrency_limit: int = 5,
+        request_delay: float = 2.0,
+        timeout: float = 30.0,
+    ):
         self.semaphore = asyncio.Semaphore(concurrency_limit)
         self.rate_limiter = DomainRateLimiter(default_delay=request_delay)
         self.timeout = timeout
 
-    async def fetch_page(self, client: httpx.AsyncClient, url: str) -> Tuple[str, Optional[str], int]:
+    async def fetch_page(
+        self, client: httpx.AsyncClient, url: str
+    ) -> tuple[str, str | None, int]:
         """Fetch a single URL with domain rate-limiting, headers, and error handling."""
         parsed_url = urlparse(url)
         domain = parsed_url.netloc
@@ -68,7 +75,9 @@ class AsyncCorpusCrawler:
         async with self.semaphore:
             try:
                 logger.info(f"Crawling URL: {url}")
-                response = await client.get(url, headers=headers, timeout=self.timeout, follow_redirects=True)
+                response = await client.get(
+                    url, headers=headers, timeout=self.timeout, follow_redirects=True
+                )
                 return url, response.text, response.status_code
             except httpx.TimeoutException:
                 logger.warning(f"Timeout while fetching {url}")
@@ -76,11 +85,11 @@ class AsyncCorpusCrawler:
             except httpx.RequestError as e:
                 logger.error(f"Request error for {url}: {e}")
                 return url, None, 500
-            except Exception as e:
+            except (httpx.HTTPError, OSError, ValueError, RuntimeError) as e:
                 logger.error(f"Unexpected error fetching {url}: {e}")
                 return url, None, 520
 
-    async def crawl_batch(self, urls: List[str]) -> List[Tuple[str, Optional[str], int]]:
+    async def crawl_batch(self, urls: list[str]) -> list[tuple[str, str | None, int]]:
         """Crawl a batch of URLs concurrently while respecting domain rate limits."""
         async with httpx.AsyncClient() as client:
             tasks = [self.fetch_page(client, url) for url in urls]

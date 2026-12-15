@@ -12,14 +12,15 @@ SHARED_FIXTURE_FILES = sorted(FIXTURES_DIR.glob("*.json"))
 
 
 def load_openapi_document(spec_path: Path) -> dict[str, Any]:
-    if isinstance(spec_path, dict): return spec_path
+    if isinstance(spec_path, dict):
+        return spec_path
     raw_text = spec_path.read_text(encoding="utf-8")
     if spec_path.suffix.lower() == ".json":
         data = json.loads(raw_text)
     else:
         data = yaml.safe_load(raw_text)
     if not isinstance(data, dict):
-        raise ValueError(f"OpenAPI document must be a mapping: {spec_path}")
+        raise TypeError(f"OpenAPI document must be a mapping: {spec_path}")
     return data
 
 
@@ -51,7 +52,7 @@ def extract_reason_enums_by_outcome(
     spec = load_openapi_document(spec_path)
     schemas = spec.get("components", {}).get("schemas", {})
     if not isinstance(schemas, dict):
-        raise ValueError("OpenAPI spec missing components.schemas mapping")
+        raise TypeError("OpenAPI spec missing components.schemas mapping")
 
     mapping = outcome_schema_map or {
         "permitted": "SearchResponse",
@@ -60,16 +61,28 @@ def extract_reason_enums_by_outcome(
     }
 
     envelope_schema = _resolve_ref(schemas.get(envelope_schema_name, {}), spec)
-    envelope_reason = _resolve_ref(envelope_schema.get("properties", {}).get("reason", {}), spec)
-    fallback_reasons = list(envelope_reason.get("enum", [])) if isinstance(envelope_reason, dict) else []
+    envelope_reason = _resolve_ref(
+        envelope_schema.get("properties", {}).get("reason", {}), spec
+    )
+    fallback_reasons = (
+        list(envelope_reason.get("enum", []))
+        if isinstance(envelope_reason, dict)
+        else []
+    )
 
     reasons_by_outcome: dict[str, list[str]] = {}
     for outcome_key, schema_name in mapping.items():
         if schema_name not in schemas:
-            raise ValueError(f"Missing schema '{schema_name}' for outcome '{outcome_key}'")
+            raise ValueError(
+                f"Missing schema '{schema_name}' for outcome '{outcome_key}'"
+            )
         outcome_schema = _resolve_ref(schemas[schema_name], spec)
         props = outcome_schema.get("properties", {})
-        reason_prop = _resolve_ref(props.get("reason", {}), spec) if isinstance(props, dict) else {}
+        reason_prop = (
+            _resolve_ref(props.get("reason", {}), spec)
+            if isinstance(props, dict)
+            else {}
+        )
 
         enum_values = reason_prop.get("enum") if isinstance(reason_prop, dict) else None
         if isinstance(enum_values, list):
@@ -85,11 +98,15 @@ def detect_outcome_prefix(fixture_path: Path) -> str:
     for prefix in ("permitted", "guard-refused", "rate-limited"):
         if stem == prefix or stem.startswith(f"{prefix}-"):
             return prefix
-    raise ValueError(f"Unrecognized fixture outcome prefix in filename: {fixture_path.name}")
+    raise ValueError(
+        f"Unrecognized fixture outcome prefix in filename: {fixture_path.name}"
+    )
 
 
 @pytest.fixture(scope="module")
-def reasons_by_outcome(tmp_path_factory: pytest.TempPathFactory) -> dict[str, list[str]]:
+def reasons_by_outcome(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[str, list[str]]:
     spec_file = tmp_path_factory.mktemp("spec") / "openapi.json"
     spec_file.write_text(
         """
@@ -152,7 +169,9 @@ def test_fixture_reason_belongs_to_outcome_enum(
 ) -> None:
     outcome = detect_outcome_prefix(fixture_path)
     payload = json.loads(fixture_path.read_text(encoding="utf-8"))
-    assert isinstance(payload, dict), f"Fixture {fixture_path.name} must contain a JSON object"
+    assert isinstance(payload, dict), (
+        f"Fixture {fixture_path.name} must contain a JSON object"
+    )
 
     reason = payload.get("reason")
     assert isinstance(reason, str) and reason.strip(), (

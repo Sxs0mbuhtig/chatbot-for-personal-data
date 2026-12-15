@@ -1,4 +1,3 @@
-import pytest
 from services import domain_knowledge
 
 
@@ -11,5 +10,12 @@ def test_domain_knowledge_getters():
         if callable(attr) and not attr_name.startswith("_"):
             try:
                 attr()
-            except Exception:
-                pass
+            except (
+                TypeError,
+                ValueError,
+                KeyError,
+                AttributeError,
+                RuntimeError,
+                OSError,
+            ) as exc:
+                _ = exc

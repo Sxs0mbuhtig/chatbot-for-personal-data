@@ -1,7 +1,6 @@
-import pytest
 from services.composite_etymology_engine import (
-    composite_etymology_engine,
     KhmerCompositeEtymologyEngine,
+    composite_etymology_engine,
 )
 
 

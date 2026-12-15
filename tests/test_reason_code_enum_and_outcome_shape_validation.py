@@ -3,14 +3,13 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-
 from conftest import (
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,
 )
+from fastapi.testclient import TestClient
+
 from tests.route_discovery_helpers import (
-    _find_registered_dictionary_post_path,
     _find_registered_dictionary_search_path,
     _get_extracted_reason_enums,
 )
@@ -47,7 +46,7 @@ def _collect_reason_enums_from_contract(
 
     try:
         helper_extracted = _get_extracted_reason_enums(openapi_contract)
-    except Exception:
+    except (TypeError, ValueError, KeyError, AttributeError, RuntimeError):
         helper_extracted = None
     if isinstance(helper_extracted, dict) and helper_extracted:
         return {
@@ -70,7 +69,9 @@ def _collect_reason_enums_from_contract(
 
         outcome_prop = props.get("outcome", {})
         reason_prop = props.get("reason", {})
-        outcome_enum = outcome_prop.get("enum") if isinstance(outcome_prop, dict) else None
+        outcome_enum = (
+            outcome_prop.get("enum") if isinstance(outcome_prop, dict) else None
+        )
         reason_enum = reason_prop.get("enum") if isinstance(reason_prop, dict) else None
 
         if isinstance(reason_enum, list) and reason_enum:
@@ -168,9 +169,11 @@ def test_endpoint_outcome_and_payload_shape_match_contract(
         assert outcome != "permitted", (
             f"Expected non-permitted outcome, got {outcome!r} in {body!r}"
         )
-        assert "reason" in body and isinstance(body["reason"], str) and body["reason"].strip(), (
-            f"Expected non-empty string 'reason' for non-permitted outcome '{outcome}'"
-        )
+        assert (
+            "reason" in body
+            and isinstance(body["reason"], str)
+            and body["reason"].strip()
+        ), f"Expected non-empty string 'reason' for non-permitted outcome '{outcome}'"
         if outcome in reason_enums_by_outcome:
             assert body["reason"] in reason_enums_by_outcome[outcome], (
                 f"Reason {body['reason']!r} not in contract enum for outcome '{outcome}': "

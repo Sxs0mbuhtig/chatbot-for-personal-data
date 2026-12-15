@@ -1,15 +1,11 @@
 # tests/test_predictive_and_etymology.py
 import os
 import sqlite3
-import pytest
-from fastapi.testclient import TestClient
 from pathlib import Path
 
-from services.predictive_engine import predictive_engine, KhmerPredictiveEngine
-from services.composite_etymology_engine import (
-    composite_etymology_engine,
-    KhmerCompositeEtymologyEngine,
-)
+import pytest
+from fastapi.testclient import TestClient
+
 from main import app
 
 client = TestClient(app)
@@ -18,6 +14,7 @@ client = TestClient(app)
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TEST_DB = str(ROOT_DIR / "test_predictive_etymology.db")
 os.environ["CORPUS_DB_PATH"] = TEST_DB
+
 
 @pytest.fixture(autouse=True)
 def setup_predictive_and_etymology_fixtures():
@@ -48,24 +45,27 @@ def setup_predictive_and_etymology_fixtures():
 
     # Seed all specific terms evaluated in unit and integration tests
     seed_terms = [
-        ('computer', 'កុមព្យូទ័រ', 'km'),
-        ('កម្ពុជា', 'Cambodia', 'en'),
-        ('លឺ', 'hear', 'en'),
-        ('ឮ', 'hear', 'en'),
-        ('ងីងើ', 'fidgety', 'en'),
-        ('ងី', 'fidget', 'en'),
-        ('ងើ', 'rise', 'en'),
-        ('ស៊ីញ៉េ', 'sign', 'fr'),
-        ('កុំព្យូទ័រ', 'computer', 'en'),
-        ('សន្តិភាព', 'peace', 'pali_sanskrit'),
-        ('ទឹក', 'water', 'native_km')
+        ("computer", "កុមព្យូទ័រ", "km"),
+        ("កម្ពុជា", "Cambodia", "en"),
+        ("លឺ", "hear", "en"),
+        ("ឮ", "hear", "en"),
+        ("ងីងើ", "fidgety", "en"),
+        ("ងី", "fidget", "en"),
+        ("ងើ", "rise", "en"),
+        ("ស៊ីញ៉េ", "sign", "fr"),
+        ("កុំព្យូទ័រ", "computer", "en"),
+        ("សន្តិភាព", "peace", "pali_sanskrit"),
+        ("ទឹក", "water", "native_km"),
     ]
 
     for headword, translation, lang in seed_terms:
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT OR IGNORE INTO dictionary (headword, norm_headword, definition, target_lang)
             VALUES (?, ?, ?, ?)
-        """, (headword, headword, translation, lang))
+        """,
+            (headword, headword, translation, lang),
+        )
 
     conn.commit()
     conn.close()

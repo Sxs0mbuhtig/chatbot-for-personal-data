@@ -1,5 +1,6 @@
 import time
-from services.lexicon import ts_client, COLLECTION_NAME
+
+from services.lexicon import COLLECTION_NAME, ts_client
 
 informal_entries = [
     {

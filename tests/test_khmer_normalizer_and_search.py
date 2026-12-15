@@ -37,7 +37,9 @@ class TestInjectionGuardrails:
             "\x00\x1f",
         ],
     )
-    def test_validate_non_empty_query_blocks_empty_or_malicious_inputs(self, malicious_input):
+    def test_validate_non_empty_query_blocks_empty_or_malicious_inputs(
+        self, malicious_input
+    ):
         with pytest.raises(kn.GuardRefusedError) as exc_info:
             kn.validate_non_empty_query(malicious_input)
 

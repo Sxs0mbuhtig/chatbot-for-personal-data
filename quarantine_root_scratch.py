@@ -1,14 +1,17 @@
-#!/usr/bin/env python3
 """Quarantine root-level scratch/prototype/assertion scripts into _scratch_quarantine/."""
+
 from __future__ import annotations
 
 import argparse
 import json
+import logging
 import shutil
-import sys
 from pathlib import Path
+from typing import Any
 
-ROOT_SCRATCH_CANDIDATES = [
+logger = logging.getLogger("km_lexicon.quarantine_scratch")
+
+ROOT_SCRATCH_CANDIDATES: tuple[str, ...] = (
     "assert_cognate_fields_on_permitted_payload.py",
     "assert_payloads_missing_outcome_field.py",
     "assert_permitted_payload_shape.py",
@@ -47,15 +50,58 @@ ROOT_SCRATCH_CANDIDATES = [
     "validate_fixture_payload.py",
     "validate_language_related-form-note_entries_permitted_fixtures.py",
     "verify_permitted_fixtures_including_sanitized_query_and_entries.py",
-]
+)
 
 
-def quarantine_scripts(root: Path, dest_name: str, dry_run: bool) -> dict[str, list[str]]:
-    quarantine_dir = root / dest_name
+def _move_file_fast(src: Path, dst: Path) -> None:
+    """Moves a file using atomic rename when possible, falling back to shutil.move."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        src.rename(dst)
+    except OSError:
+        shutil.move(str(src), str(dst))
+
+
+def quarantine_scripts(
+    root: Path,
+    dest_name: str,
+    *,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Quarantines candidate scratch scripts from `root` into `root / dest_name`."""
+    resolved_root = root.resolve()
+    quarantine_dir = (resolved_root / dest_name).resolve()
+
+    if quarantine_dir != resolved_root and resolved_root not in quarantine_dir.parents:
+        msg = f"Quarantine destination '{dest_name}' escapes repository root '{resolved_root}'."
+        raise ValueError(msg)
+
     moved: list[str] = []
     missing: list[str] = []
+    seen: set[str] = set()
+    created_dirs: set[Path] = set()
 
-    if not dry_run:
+    for rel_name in ROOT_SCRATCH_CANDIDATES:
+        if rel_name in seen:
+            continue
+        seen.add(rel_name)
+
+        src = resolved_root / rel_name
+        dst = quarantine_dir / rel_name
+
+        if not src.exists():
+            missing.append(rel_name)
+            continue
+
+        moved.append(rel_name)
+        if not dry_run:
+            quarantine_dir.mkdir(parents=True, exist_ok=True)
+            if dst.parent not in created_dirs:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                created_dirs.add(dst.parent)
+            _move_file_fast(src, dst)
+
+    if not dry_run and moved:
         quarantine_dir.mkdir(parents=True, exist_ok=True)
         readme = quarantine_dir / "README.md"
         if not readme.exists():
@@ -67,36 +113,33 @@ def quarantine_scripts(root: Path, dest_name: str, dry_run: bool) -> dict[str, l
                 encoding="utf-8",
             )
 
-    for rel_name in ROOT_SCRATCH_CANDIDATES:
-        src = root / rel_name
-        dst = quarantine_dir / rel_name
-        if not src.exists():
-            missing.append(rel_name)
-            continue
-        moved.append(rel_name)
-        if not dry_run:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(src), str(dst))
-
-    manifest = {
+    manifest: dict[str, Any] = {
         "quarantine_dir": dest_name,
         "moved_count": len(moved),
         "missing_count": len(missing),
         "moved": moved,
         "missing": missing,
     }
-    if not dry_run:
+
+    if not dry_run and moved:
         (quarantine_dir / "manifest.json").write_text(
-            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+            json.dumps(manifest, indent=2) + "\n",
+            encoding="utf-8",
         )
+
     return manifest
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Quarantine root-level scratch scripts into _scratch_quarantine."
+        description="Quarantine root-level scratch scripts into _scratch_quarantine.",
     )
-    parser.add_argument("root", nargs="?", default=".", help="Repository root path")
+    parser.add_argument(
+        "root",
+        nargs="?",
+        default=".",
+        help="Repository root path",
+    )
     parser.add_argument(
         "--dest",
         default="_scratch_quarantine",
@@ -107,11 +150,28 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Preview moves without modifying files",
     )
-    args = parser.parse_args(sys.argv[1:] if argv is None else argv)
-    result = quarantine_scripts(Path(args.root).resolve(), args.dest, args.dry_run)
-    print(f"Dry-run: {args.dry_run} | Moved: {result['moved_count']} | Missing: {result['missing_count']}")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    args = _parse_args(argv)
+    result = quarantine_scripts(
+        Path(args.root),
+        args.dest,
+        dry_run=args.dry_run,
+    )
+    logger.info(
+        "Dry-run: %s | Moved: %d | Missing: %d",
+        args.dry_run,
+        result["moved_count"],
+        result["missing_count"],
+    )
     for name in result["moved"]:
-        print(f"  MOVE {name} -> {result['quarantine_dir']}/{name}")
+        logger.info("  MOVE %s -> %s/%s", name, result["quarantine_dir"], name)
     return 0
 
 

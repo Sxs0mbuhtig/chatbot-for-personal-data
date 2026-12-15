@@ -1,5 +1,5 @@
 import json
-import re
+
 import requests
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
@@ -27,7 +27,7 @@ def query_ollama(khmer_word):
         response = requests.post(OLLAMA_URL, json=payload, timeout=90)
         res_json = response.json()
         return json.loads(res_json.get("response", "{}"))
-    except Exception as e:
+    except (requests.RequestException, ValueError, KeyError, TypeError, OSError) as e:
         print(f"[Ollama Error]: {e}")
         return None
 
@@ -48,7 +48,7 @@ def query_cloud_api(khmer_word):
         data = response.json()
         content = data["choices"][0]["message"]["content"]
         return json.loads(content)
-    except Exception as e:
+    except (requests.RequestException, ValueError, KeyError, TypeError, OSError) as e:
         print(f"[API Error]: {e}")
         return None
 
@@ -66,10 +66,7 @@ def validate_parse(result, word):
         return False
 
     # Known failure pattern: splitting 'នយោបាយ' into literal 'បាយ' (cooked rice)
-    if word == "នយោបាយ" and root2 == "បាយ":
-        return False
-
-    return True
+    return not (word == "នយោបាយ" and root2 == "បាយ")
 
 
 def parse_khmer_lexicon(word):

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import warnings
 from enum import Enum
-from typing import Generic, Optional, TypeVar
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
 # Suppress Pydantic V2 field shadowing warnings for API contract fields like 'register'
-warnings.filterwarnings("ignore", category=UserWarning, message=".*shadows an attribute in parent.*")
+warnings.filterwarnings(
+    "ignore", category=UserWarning, message=".*shadows an attribute in parent.*"
+)
 
 T = TypeVar("T")
 
@@ -67,7 +69,9 @@ class ErrorPayload(BaseModel):
 
     code: str = Field(..., description="Deterministic reason code")
     message: str = Field(..., description="Human-readable error summary")
-    detail: Optional[object] = Field(default=None, description="Optional structured context")
+    detail: object | None = Field(
+        default=None, description="Optional structured context"
+    )
 
 
 class QueryResponseEnvelope(BaseModel, Generic[T]):
@@ -76,70 +80,64 @@ class QueryResponseEnvelope(BaseModel, Generic[T]):
     model_config = ConfigDict(protected_namespaces=())
 
     outcome: QueryOutcome = Field(..., description="Deterministic request outcome")
-    reason: Optional[str] = Field(
+    reason: str | None = Field(
         default=None,
         description="Reason code when outcome is non-permitted or diagnostic",
     )
-    data: Optional[T] = Field(
+    data: T | None = Field(
         default=None,
         description="Payload when outcome is permitted",
     )
-    error: Optional[ErrorPayload] = Field(
+    error: ErrorPayload | None = Field(
         default=None,
         description="Structured error payload when outcome is non-permitted",
     )
 
 
 class TranslationResponse(BaseModel):
-    model_config = ConfigDict(
-        from_attributes=True,
-        protected_namespaces=()
-    )
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
-    term: Optional[str] = None
-    definition: Optional[str] = None
-    register: Optional[LexiconRegister | str] = None
-    ipa_transcription: Optional[str] = None
-    audio_target: Optional[str] = None
-    target_language: Optional[str] = "km"
-    translation: Optional[str] = None
+    term: str | None = None
+    definition: str | None = None
+    register: LexiconRegister | str | None = None
+    ipa_transcription: str | None = None
+    audio_target: str | None = None
+    target_language: str | None = "km"
+    translation: str | None = None
 
 
 class LexiconEntryCreate(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
     headword: str
-    norm_headword: Optional[str] = None
-    pos: Optional[str] = None
+    norm_headword: str | None = None
+    pos: str | None = None
     definition: str
-    register: Optional[LexiconRegister | str] = None
-    ipa_transcription: Optional[str] = None
-    audio_target: Optional[str] = None
+    register: LexiconRegister | str | None = None
+    ipa_transcription: str | None = None
+    audio_target: str | None = None
 
 
 class LexiconEntryUpdate(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
-    definition: Optional[str] = None
-    register: Optional[LexiconRegister | str] = None
-    ipa_transcription: Optional[str] = None
-    audio_target: Optional[str] = None
+    definition: str | None = None
+    register: LexiconRegister | str | None = None
+    ipa_transcription: str | None = None
+    audio_target: str | None = None
 
 
 class LexiconEntryResponse(BaseModel):
-    model_config = ConfigDict(
-        from_attributes=True,
-        protected_namespaces=()
-    )
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
     id: int
     headword: str
-    norm_headword: Optional[str] = None
-    pos: Optional[str] = None
+    norm_headword: str | None = None
+    pos: str | None = None
     definition: str
-    register: Optional[LexiconRegister | str] = None
-    ipa_transcription: Optional[str] = None
-    audio_target: Optional[str] = None
+    register: LexiconRegister | str | None = None
+    ipa_transcription: str | None = None
+    audio_target: str | None = None
 
 
 class TranslationEnvelope(QueryResponseEnvelope[TranslationResponse]):

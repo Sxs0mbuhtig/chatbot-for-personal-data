@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from services.domain_knowledge import get_domain_context
 
@@ -16,7 +16,7 @@ MILITARY_KEYWORDS = (
     "អង្គភាព",
 )
 
-POS_ORDER_MAP: Dict[str, int] = {
+POS_ORDER_MAP: dict[str, int] = {
     "ន.": 1,
     "កិ.": 2,
     "គុ.": 3,
@@ -26,7 +26,7 @@ POS_ORDER_MAP: Dict[str, int] = {
     "និ.": 7,
 }
 
-LEAD_NOUN_HIERARCHY: Dict[str, Dict[str, Any]] = {
+LEAD_NOUN_HIERARCHY: dict[str, dict[str, Any]] = {
     "នំ": {
         "entry_km": "នំ",
         "pos": "noun",
@@ -45,14 +45,14 @@ LEAD_NOUN_HIERARCHY: Dict[str, Dict[str, Any]] = {
 }
 
 
-def get_lead_noun_context(term: str) -> Optional[Dict[str, Any]]:
+def get_lead_noun_context(term: str) -> dict[str, Any] | None:
     """Return hierarchy structure if term is a known lead noun."""
     if not term:
         return None
     return LEAD_NOUN_HIERARCHY.get(term.strip())
 
 
-def _extract_definition(row: Dict[str, Any]) -> str:
+def _extract_definition(row: dict[str, Any]) -> str:
     for key in ("definition_km", "definition", "gloss", "meaning", "description"):
         val = row.get(key)
         if isinstance(val, str) and val.strip():
@@ -60,7 +60,7 @@ def _extract_definition(row: Dict[str, Any]) -> str:
     return ""
 
 
-def _extract_headword(row: Dict[str, Any], fallback_query: str) -> str:
+def _extract_headword(row: dict[str, Any], fallback_query: str) -> str:
     for key in ("headword", "word", "term", "norm_headword"):
         val = row.get(key)
         if isinstance(val, str) and val.strip():
@@ -73,13 +73,13 @@ def _make_result_item(
     headword: str,
     definition: str,
     pos: str,
-    register: Optional[str],
+    register: str | None,
     category: str,
-    ipa: Optional[str] = None,
-    extra_note: Optional[str] = None,
-) -> Dict[str, Any]:
+    ipa: str | None = None,
+    extra_note: str | None = None,
+) -> dict[str, Any]:
     """Build a normalized result dictionary compatible with SearchResultItem schema."""
-    item: Dict[str, Any] = {
+    item: dict[str, Any] = {
         "headword": headword,
         "term": headword,
         "word": headword,
@@ -99,9 +99,9 @@ def _make_result_item(
 
 
 def build_categorized_lexicon_summary(
-    raw_rows: List[Dict[str, Any]],
+    raw_rows: list[dict[str, Any]],
     query_str: str = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Return structured base definitions, categorized compounds, and optional domain context."""
     rows = raw_rows or []
     resolved_query = (
@@ -110,10 +110,10 @@ def build_categorized_lexicon_summary(
         else (_extract_headword(rows[0], "") if rows else "")
     )
 
-    base_meanings: List[Dict[str, Any]] = []
-    jewelry_compounds: List[Dict[str, Any]] = []
-    hardware_compounds: List[Dict[str, Any]] = []
-    military_compounds: List[Dict[str, Any]] = []
+    base_meanings: list[dict[str, Any]] = []
+    jewelry_compounds: list[dict[str, Any]] = []
+    hardware_compounds: list[dict[str, Any]] = []
+    military_compounds: list[dict[str, Any]] = []
 
     for row in rows:
         if not isinstance(row, dict):
@@ -209,7 +209,7 @@ def build_categorized_lexicon_summary(
                     }
                 )
             else:
-                item: Dict[str, Any] = {
+                item: dict[str, Any] = {
                     "pos": pos,
                     "term": row_headword,
                     "headword": row_headword,
@@ -248,9 +248,9 @@ def build_categorized_lexicon_summary(
 
 
 def aggregate_entry_results(
-    raw_rows: List[Dict[str, Any]],
+    raw_rows: list[dict[str, Any]],
     query_str: str = "",
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """
     Transform raw SQLite or Typesense rows into normalized result items for SearchResponse.
     """
@@ -258,12 +258,14 @@ def aggregate_entry_results(
         return []
 
     summary = build_categorized_lexicon_summary(raw_rows, query_str=query_str)
-    normalized_items: List[Dict[str, Any]] = []
+    normalized_items: list[dict[str, Any]] = []
 
     for entry in summary["primary_definitions"]:
         normalized_items.append(
             _make_result_item(
-                headword=str(entry.get("headword") or entry.get("term") or summary["headword"]),
+                headword=str(
+                    entry.get("headword") or entry.get("term") or summary["headword"]
+                ),
                 definition=str(entry.get("definition") or ""),
                 pos=str(entry.get("pos") or "ន."),
                 register=entry.get("register"),
@@ -277,7 +279,9 @@ def aggregate_entry_results(
         for item in group_data.get("items", []):
             normalized_items.append(
                 _make_result_item(
-                    headword=str(item.get("headword") or item.get("word") or summary["headword"]),
+                    headword=str(
+                        item.get("headword") or item.get("word") or summary["headword"]
+                    ),
                     definition=str(item.get("definition") or ""),
                     pos=str(item.get("pos") or "ន."),
                     register=item.get("register"),
@@ -287,7 +291,5 @@ def aggregate_entry_results(
                 )
             )
 
-    normalized_items.sort(
-        key=lambda x: POS_ORDER_MAP.get(str(x.get("pos", "")), 99)
-    )
+    normalized_items.sort(key=lambda x: POS_ORDER_MAP.get(str(x.get("pos", "")), 99))
     return normalized_items

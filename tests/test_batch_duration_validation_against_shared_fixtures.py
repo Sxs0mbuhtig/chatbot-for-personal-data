@@ -5,17 +5,16 @@ import re
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
 from conftest import (
+    _canon_extract_reason_enums_by_outcome,
     assert_non_empty_string_outcome,
     assert_permitted_payload_shape,
-    _canon_extract_reason_enums_by_outcome,
     load_json_fixture,
     resolve_fixtures_dir,
 )
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 _MISSING_SCHEMA_RE = re.compile(r"Missing schema '([^']+)' for outcome '([^']+)'")
 
@@ -139,7 +138,9 @@ def _extract_curation_entries_from_payload(
         return extracted
 
     entries = raw.get("entries")
-    if isinstance(entries, list) and ("curat" in stem.lower() or "batch" in stem.lower()):
+    if isinstance(entries, list) and (
+        "curat" in stem.lower() or "batch" in stem.lower()
+    ):
         for idx, entry in enumerate(entries):
             if isinstance(entry, dict) and entry:
                 extracted.append((f"{stem}.entries[{idx}]", entry))
@@ -171,7 +172,9 @@ def _load_curation_fixture_items() -> list[tuple[str, dict[str, Any]]]:
     return cases
 
 
-CURATION_FIXTURE_CASES: list[tuple[str, dict[str, Any]]] = _load_curation_fixture_items()
+CURATION_FIXTURE_CASES: list[tuple[str, dict[str, Any]]] = (
+    _load_curation_fixture_items()
+)
 
 
 def _allowed_reasons_map(openapi_contract: dict[str, Any]) -> dict[str, set[str]]:
@@ -180,7 +183,11 @@ def _allowed_reasons_map(openapi_contract: dict[str, Any]) -> dict[str, set[str]
         result: dict[str, set[str]] = {}
         for k, v in extracted.items():
             if isinstance(v, dict):
-                codes = {str(code) for sub in v.values() for code in (sub if isinstance(sub, (list, tuple, set)) else [sub])}
+                codes = {
+                    str(code)
+                    for sub in v.values()
+                    for code in (sub if isinstance(sub, (list, tuple, set)) else [sub])
+                }
             elif isinstance(v, (list, tuple, set)):
                 codes = {str(code) for code in v}
             else:
@@ -225,7 +232,7 @@ def test_batch_curation_fixture_items_and_reason_codes(
                 f"Non-permitted curation fixture '{case_label}' requires non-empty "
                 f"string 'reason', got {reason!r}"
             )
-            if outcome in reasons_by_outcome and reasons_by_outcome[outcome]:
+            if reasons_by_outcome.get(outcome):
                 assert reason in reasons_by_outcome[outcome], (
                     f"Curation fixture '{case_label}' reason {reason!r} not allowed for "
                     f"outcome '{outcome}': {sorted(reasons_by_outcome[outcome])}"

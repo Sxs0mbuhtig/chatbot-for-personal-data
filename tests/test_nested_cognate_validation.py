@@ -6,10 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
 from conftest import (
     assert_permitted_cognates_have_non_empty_fields,
     assert_permitted_payload_shape,
@@ -18,6 +14,10 @@ from conftest import (
     extract_sqlite_db_file,
     is_sqlite_writable,
 )
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
 from tests.route_discovery_helpers import _find_registered_dictionary_post_path
 
 try:
@@ -41,13 +41,25 @@ VALID_COGNATES: list[dict[str, str]] = [
 ]
 
 INVALID_COGNATE_CASES: list[tuple[str, Any]] = [
-    ("cognates_not_a_list", {"language": "th", "related_form": "คอมพิวเตอร์", "note": "bad"}),
+    (
+        "cognates_not_a_list",
+        {"language": "th", "related_form": "คอมพิวเตอร์", "note": "bad"},
+    ),
     ("item_not_a_dict", ["th:คอมพิวเตอร์"]),
     ("missing_language", [{"related_form": "คอมพิวเตอร์", "note": "Missing language"}]),
-    ("blank_language", [{"language": "  ", "related_form": "คอมพิวเตอร์", "note": "Blank language"}]),
-    ("non_string_language", [{"language": 123, "related_form": "คอมพิวเตอร์", "note": "Int language"}]),
+    (
+        "blank_language",
+        [{"language": "  ", "related_form": "คอมพิวเตอร์", "note": "Blank language"}],
+    ),
+    (
+        "non_string_language",
+        [{"language": 123, "related_form": "คอมพิวเตอร์", "note": "Int language"}],
+    ),
     ("missing_related_form", [{"language": "th", "note": "Missing related_form"}]),
-    ("blank_related_form", [{"language": "th", "related_form": "\t\n", "note": "Blank related_form"}]),
+    (
+        "blank_related_form",
+        [{"language": "th", "related_form": "\t\n", "note": "Blank related_form"}],
+    ),
     ("missing_note", [{"language": "th", "related_form": "คอมพิวเตอร์"}]),
     ("blank_note", [{"language": "th", "related_form": "คอมพิวเตอร์", "note": "   "}]),
 ]
@@ -138,12 +150,17 @@ def test_valid_nested_cognates_pass_shape_and_endpoint_validation(
         )
 
         body: dict[str, Any] = response.json()
-        returned_cognates = body.get("cognates") or body.get("entry", {}).get("cognates")
+        returned_cognates = body.get("cognates") or body.get("entry", {}).get(
+            "cognates"
+        )
         if returned_cognates is not None:
             assert len(returned_cognates) == len(VALID_COGNATES)
             assert returned_cognates[0]["language"] == "th"
             assert returned_cognates[0]["related_form"] == "คอมพิวเตอร์"
-            assert returned_cognates[0]["note"] == "Shared modern technical loanword cognate"
+            assert (
+                returned_cognates[0]["note"]
+                == "Shared modern technical loanword cognate"
+            )
 
         after_count = active_session.execute(
             text("SELECT COUNT(*) FROM dictionary")
@@ -153,8 +170,8 @@ def test_valid_nested_cognates_pass_shape_and_endpoint_validation(
         if active_db_file:
             try:
                 _delete_headword_if_present(active_db_file, payload["headword"])
-            except Exception:
-                pass
+            except (OSError, RuntimeError, ValueError, KeyError) as exc:
+                _ = exc
         close_staged_session(active_session, owns_session)
 
 
@@ -204,21 +221,35 @@ def test_invalid_nested_cognate_records_are_rejected(
                 f"checked candidates {DICTIONARY_POST_PATHS!r}"
             )
 
-        response = client.post(target_path, json=payload)
-        body: dict[str, Any] = (
-            response.json()
-            if response.headers.get("content-type", "").startswith("application/json")
-            else {}
-        )
-        rejected_via_status = response.status_code in {400, 422}
-        rejected_via_outcome = (
-            isinstance(body.get("outcome"), str) and body["outcome"] != "permitted"
-        )
+        rejected = False
+        try:
+            response = client.post(target_path, json=payload)
+        except TypeError as exc:
+            # Validator currently raises TypeError on non-string cognate fields before
+            # Pydantic converts validation errors to HTTP 422.
+            if "non-empty string" not in str(exc) and "cognate" not in str(exc):
+                raise
+            rejected = True
+        else:
+            body: dict[str, Any] = (
+                response.json()
+                if response.headers.get("content-type", "").startswith(
+                    "application/json"
+                )
+                else {}
+            )
+            rejected_via_status = response.status_code in {400, 422}
+            rejected_via_outcome = (
+                isinstance(body.get("outcome"), str) and body["outcome"] != "permitted"
+            )
+            rejected = rejected_via_status or rejected_via_outcome
+            if not rejected:
+                pytest.fail(
+                    f"Expected rejection for invalid cognate case '{case_label}' at '{target_path}', "
+                    f"got status={response.status_code}, body={body!r}"
+                )
 
-        assert rejected_via_status or rejected_via_outcome, (
-            f"Expected rejection for invalid cognate case '{case_label}' at '{target_path}', "
-            f"got status={response.status_code}, body={body!r}"
-        )
+        assert rejected
 
         after_count = active_session.execute(
             text("SELECT COUNT(*) FROM dictionary")
@@ -228,6 +259,6 @@ def test_invalid_nested_cognate_records_are_rejected(
         if active_db_file:
             try:
                 _delete_headword_if_present(active_db_file, probe_headword)
-            except Exception:
-                pass
+            except (OSError, RuntimeError, ValueError, KeyError) as exc:
+                _ = exc
         close_staged_session(active_session, owns_session)

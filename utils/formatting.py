@@ -1,6 +1,7 @@
 # utils/formatting.py
 import re
 import urllib.parse
+
 import unicodedata2 as unicodedata
 
 

@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Optional
+
 from selectolax.lexbor import LexborHTMLParser
 
 logger = logging.getLogger("km_lexicon.extractor")
@@ -32,10 +32,10 @@ NOISE_SELECTORS = [
 class CorpusExtractor:
     """Extracts clean article text, title, author, and publication date using selectolax Lexbor engine."""
 
-    def __init__(self, noise_selectors: Optional[list[str]] = None):
+    def __init__(self, noise_selectors: list[str] | None = None):
         self.noise_selectors = noise_selectors or NOISE_SELECTORS
 
-    def extract(self, html_content: str, url: str = "") -> Dict[str, Optional[str]]:
+    def extract(self, html_content: str, url: str = "") -> dict[str, str | None]:
         """Parse HTML, remove noise, and extract article body and metadata."""
         if not html_content:
             return {
@@ -84,9 +84,8 @@ class CorpusExtractor:
 
         # Extract Author
         author = None
-        author_meta = (
-            tree.css_first("meta[name='author']")
-            or tree.css_first("meta[property='article:author']")
+        author_meta = tree.css_first("meta[name='author']") or tree.css_first(
+            "meta[property='article:author']"
         )
         if author_meta and author_meta.attributes.get("content"):
             author = author_meta.attributes.get("content").strip()
@@ -102,7 +101,9 @@ class CorpusExtractor:
 
         text = ""
         if body_node:
-            paragraphs = [p.text(strip=True) for p in body_node.css("p") if p.text(strip=True)]
+            paragraphs = [
+                p.text(strip=True) for p in body_node.css("p") if p.text(strip=True)
+            ]
             if paragraphs:
                 text = "\n\n".join(paragraphs)
             else:

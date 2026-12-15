@@ -1,7 +1,8 @@
 # ecosystem_mapper.py
 import ast
-from pathlib import Path
 import json
+from pathlib import Path
+
 
 class DependencyAnalyzer(ast.NodeVisitor):
     def __init__(self, filepath):
@@ -26,6 +27,7 @@ class DependencyAnalyzer(ast.NodeVisitor):
             self.calls.add(node.func.attr)
         self.generic_visit(node)
 
+
 def scan_ecosystem(root_dir):
     graph = {}
     root_path = Path(root_dir)
@@ -38,11 +40,12 @@ def scan_ecosystem(root_dir):
             analyzer.visit(tree)
             graph[str(py_file.relative_to(root_path))] = {
                 "imports": list(analyzer.imports),
-                "calls": list(analyzer.calls)
+                "calls": list(analyzer.calls),
             }
-        except Exception as e:
+        except (SyntaxError, UnicodeDecodeError, OSError) as e:
             print(f"Error parsing {py_file}: {e}")
     return graph
+
 
 if __name__ == "__main__":
     dependency_map = scan_ecosystem(".")

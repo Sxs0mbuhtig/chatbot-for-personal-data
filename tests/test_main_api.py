@@ -4,11 +4,12 @@ import os
 import sqlite3
 import sys
 import tempfile
+from collections.abc import Generator
 from pathlib import Path
-from typing import Any, Generator
+from typing import Any
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 import main
 
@@ -23,7 +24,9 @@ def _resolve_writable_test_db_path() -> Path:
 
 
 @pytest.fixture(autouse=True)
-def setup_test_database_and_mocks(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+def setup_test_database_and_mocks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[None, None, None]:
     """Automatically provision a writable test database and seed test entries before every test,
     while mocking external typesense/cognate health checks.
     """
@@ -92,9 +95,13 @@ def setup_test_database_and_mocks(monkeypatch: pytest.MonkeyPatch) -> Generator[
     # Mock health and search functions across modules
     for _, module in list(sys.modules.items()):
         if module and hasattr(module, "is_typesense_healthy"):
-            monkeypatch.setattr(module, "is_typesense_healthy", lambda: True, raising=False)
+            monkeypatch.setattr(
+                module, "is_typesense_healthy", lambda: True, raising=False
+            )
         if module and hasattr(module, "search_client"):
-            monkeypatch.setattr(module.search_client, "is_healthy", lambda: True, raising=False)
+            monkeypatch.setattr(
+                module.search_client, "is_healthy", lambda: True, raising=False
+            )
             monkeypatch.setattr(
                 module.search_client,
                 "search",
@@ -134,7 +141,14 @@ def test_health_endpoints() -> None:
     response = None
     try:
         response = client.get("/health")
-    except Exception as e:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as e:
         pytest.fail(f"Health endpoint request raised exception: {e}")
 
     assert response is not None
@@ -155,7 +169,14 @@ def test_main_api_root_endpoint() -> None:
     response = None
     try:
         response = client.get("/")
-    except Exception as e:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as e:
         pytest.fail(f"Root endpoint request raised exception: {e}")
 
     assert response is not None
@@ -169,7 +190,14 @@ def test_translate_endpoint() -> None:
     response = None
     try:
         response = client.post("/api/v1/multilingual?term=computer&target=km")
-    except Exception as e:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as e:
         pytest.fail(f"Translate endpoint request raised exception: {e}")
 
     assert response is not None
@@ -185,7 +213,14 @@ def test_regional_cognates_search_endpoint() -> None:
     response = None
     try:
         response = client.get("/api/cognates?q=computer")
-    except Exception as e:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+    ) as e:
         pytest.fail(f"Cognates search endpoint request raised exception: {e}")
 
     assert response is not None
@@ -201,5 +236,6 @@ def test_regional_cognates_search_endpoint() -> None:
             hit = hits[0]
             if isinstance(hit, dict):
                 assert any(
-                    k in hit for k in ("english_anchor", "kh_lemma", "th_lemma", "term", "lemma")
+                    k in hit
+                    for k in ("english_anchor", "kh_lemma", "th_lemma", "term", "lemma")
                 )

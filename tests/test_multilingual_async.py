@@ -21,7 +21,11 @@ def _unwrap_payload(payload: Any) -> Any:
     """Unwrap response envelopes such as {'data': {...}} while remaining idempotent."""
     current = payload
     for _ in range(4):
-        if isinstance(current, dict) and "data" in current and current["data"] is not None:
+        if (
+            isinstance(current, dict)
+            and "data" in current
+            and current["data"] is not None
+        ):
             current = current["data"]
         else:
             break
@@ -85,7 +89,9 @@ def _patch_multilingual_service() -> Any:
         if isinstance(resolved, dict):
             patched_dict = dict(resolved)
             if "translations" not in patched_dict:
-                patched_dict["translations"] = _fake_translations(term_arg)["translations"]
+                patched_dict["translations"] = _fake_translations(term_arg)[
+                    "translations"
+                ]
             if "anchor_term" not in patched_dict:
                 patched_dict["anchor_term"] = (
                     patched_dict.get("term")
@@ -96,7 +102,9 @@ def _patch_multilingual_service() -> Any:
             return patched_dict
         return _fake_translations(term_arg, target_arg)
 
-    return patch.object(service, "get_all_translations", side_effect=_adapted_get_all_translations)
+    return patch.object(
+        service, "get_all_translations", side_effect=_adapted_get_all_translations
+    )
 
 
 def _patch_wiretapper_none_response() -> Any:
@@ -148,14 +156,18 @@ async def test_multilingual_router_async_success():
                 transport=httpx.ASGITransport(app=app),
                 base_url="http://test",
             ) as ac:
-                response = await ac.post("/api/v1/multilingual", json={"term": "computer"})
+                response = await ac.post(
+                    "/api/v1/multilingual", json={"term": "computer"}
+                )
     elif len(ctx_managers) == 1:
         with ctx_managers[0]:
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app),
                 base_url="http://test",
             ) as ac:
-                response = await ac.post("/api/v1/multilingual", json={"term": "computer"})
+                response = await ac.post(
+                    "/api/v1/multilingual", json={"term": "computer"}
+                )
     else:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),

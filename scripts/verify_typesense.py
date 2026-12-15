@@ -1,4 +1,5 @@
 import os
+
 import typesense
 from dotenv import load_dotenv
 

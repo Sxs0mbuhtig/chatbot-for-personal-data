@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import asyncio
 from contextlib import ExitStack
-from typing import Any, get_args, get_origin
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import fakeredis.aioredis
@@ -11,7 +10,7 @@ from fastapi.testclient import TestClient
 from starlette.responses import JSONResponse
 
 from main import app
-from schemas.search import EducationalCard, SearchResponse
+from schemas.search import EducationalCard
 from services.batch_evaluator import KhmerLinguisticEntry, LLMBatchCurator
 from services.telemetry import TelemetryManager, telemetry_manager
 
@@ -22,7 +21,7 @@ def _fallback_response(request: Any = None, status_code: int = 200) -> JSONRespo
     if request is not None:
         try:
             query = request.query_params.get("q", "")
-        except Exception:
+        except (AttributeError, TypeError, ValueError, RuntimeError):
             query = ""
     return JSONResponse(
         status_code=status_code,
@@ -48,6 +47,7 @@ def _build_educational_card(term: str = "ពាក្យ") -> EducationalCard:
         historical_context_km=f"ពាក្យ «{term}» ត្រូវបានកត់ត្រាសម្រាប់ការវិភាគ។",
         is_chuon_nath_official=False,
     )
+
 
 def _patch_wiretapper_module_level() -> list[Any]:
     """Patch RequestWiretapperMiddleware methods so None/headerless responses never crash."""
@@ -81,17 +81,23 @@ def _patch_wiretapper_module_level() -> list[Any]:
             return _guarded
 
         if hasattr(wt_cls, "dispatch"):
-            patches.append(patch.object(wt_cls, "dispatch", new=_wrap_callable(wt_cls.dispatch)))
+            patches.append(
+                patch.object(wt_cls, "dispatch", new=_wrap_callable(wt_cls.dispatch))
+            )
         if hasattr(wt_cls, "dispatch_func"):
             patches.append(
-                patch.object(wt_cls, "dispatch_func", new=_wrap_callable(wt_cls.dispatch_func))
+                patch.object(
+                    wt_cls, "dispatch_func", new=_wrap_callable(wt_cls.dispatch_func)
+                )
             )
     except ImportError:
         pass
     return patches
 
 
-def _build_mock_entry(term: str, reg_meta: dict[str, Any] | None = None) -> KhmerLinguisticEntry:
+def _build_mock_entry(
+    term: str, reg_meta: dict[str, Any] | None = None
+) -> KhmerLinguisticEntry:
     """Construct a schema-valid KhmerLinguisticEntry dynamically from model fields."""
     meta = reg_meta or {}
     reg_type = meta.get("primary_register", "km_english_fusion")
@@ -99,7 +105,9 @@ def _build_mock_entry(term: str, reg_meta: dict[str, Any] | None = None) -> Khme
     historical_payload = {
         "register_type": reg_type,
         "etymology_type": (
-            "English Loanword" if "english" in str(reg_type).lower() else "Modern Coinage"
+            "English Loanword"
+            if "english" in str(reg_type).lower()
+            else "Modern Coinage"
         ),
         "boundary_note_km": f"ពាក្យ «{term}» ស្ថិតនៅព្រំដែនភាសាខ្មែរនិងភាសាបរទេស។",
         "educational_explanation_km": f"ពាក្យ «{term}» ត្រូវបានកត់ត្រាសម្រាប់ការវិភាគភាសាវិទ្យា។",
@@ -154,9 +162,33 @@ def _build_mock_entry(term: str, reg_meta: dict[str, Any] | None = None) -> Khme
     return KhmerLinguisticEntry.model_validate(filtered_payload)
 
 
+def _bind_fake_redis_to_manager(manager: TelemetryManager) -> list[Any]:
+    """Attach an isolated FakeRedis client and safe fallback to a TelemetryManager."""
+    fake_client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+
+    async def _ensure_fake_client(*args: Any, **kwargs: Any) -> Any:
+        manager._redis_client = fake_client
+        return fake_client
+
+    patches: list[Any] = [
+        patch.object(manager, "_redis_client", new=fake_client),
+        patch.object(manager, "use_in_memory_fallback", new=True, create=True),
+    ]
+    if hasattr(manager, "_get_redis_client"):
+        patches.append(
+            patch.object(manager, "_get_redis_client", new=AsyncMock(side_effect=_ensure_fake_client))
+        )
+    if hasattr(manager, "_connect"):
+        patches.append(
+            patch.object(manager, "_connect", new=AsyncMock(side_effect=_ensure_fake_client))
+        )
+    return patches
+
+
 def _patch_curator_and_context() -> list[Any]:
     """Patch LinguisticContext.register, curator methods, and admin curation pipeline."""
     patches: list[Any] = []
+    patches.extend(_bind_fake_redis_to_manager(telemetry_manager))
 
     try:
         from schemas.search import LinguisticContext
@@ -186,7 +218,9 @@ def _patch_curator_and_context() -> list[Any]:
         *args: Any,
         **kwargs: Any,
     ) -> list[KhmerLinguisticEntry]:
-        return [_build_mock_entry("ហ្វ្លូ-ស្លែង", {"primary_register": "km_english_fusion"})]
+        return [
+            _build_mock_entry("ហ្វ្លូ-ស្លែង", {"primary_register": "km_english_fusion"})
+        ]
 
     patches.append(
         patch.object(
@@ -247,13 +281,25 @@ def _patch_curator_and_context() -> list[Any]:
             "run_curation_batch",
             new=AsyncMock(
                 return_value=[
-                    _build_mock_entry("ហ្វ្លូ-ស្លែង", {"primary_register": "km_english_fusion"})
+                    _build_mock_entry(
+                        "ហ្វ្លូ-ស្លែង", {"primary_register": "km_english_fusion"}
+                    )
                 ]
             ),
         )
     )
     patches.extend(_patch_wiretapper_module_level())
     return patches
+
+
+@pytest.fixture(autouse=True)
+def _isolate_global_telemetry_redis():
+    """Ensure global telemetry_manager never attempts a live localhost:6379 connection."""
+    patches = _bind_fake_redis_to_manager(telemetry_manager)
+    with ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -383,7 +429,9 @@ def test_search_background_telemetry_integration(test_client: TestClient):
 
     assert response is not None
     if response.status_code == 404:
-        pytest.skip(f"Search endpoint returned 404 across candidate paths (last tried {route})")
+        pytest.skip(
+            f"Search endpoint returned 404 across candidate paths (last tried {route})"
+        )
     assert response.status_code == 200
     data = response.json()
     if "query" in data:
@@ -405,7 +453,9 @@ def test_admin_telemetry_top_endpoint(test_client: TestClient):
     """Validates GET admin top telemetry route."""
     route, response = _request_admin_top(test_client, limit=10)
     if response.status_code == 404:
-        pytest.skip(f"Admin top telemetry route returned 404 across candidate paths (last tried {route})")
+        pytest.skip(
+            f"Admin top telemetry route returned 404 across candidate paths (last tried {route})"
+        )
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, (list, dict))
@@ -417,7 +467,9 @@ def test_admin_curate_telemetry_endpoint(test_client: TestClient):
     with ExitStack() as stack:
         for p in patches:
             stack.enter_context(p)
-        response = test_client.post("/api/v1/admin/curate-telemetry?min_hits=1&auto_index=false")
+        response = test_client.post(
+            "/api/v1/admin/curate-telemetry?min_hits=1&auto_index=false"
+        )
 
     if response.status_code == 404:
         pytest.skip("/api/v1/admin/curate-telemetry returned 404")

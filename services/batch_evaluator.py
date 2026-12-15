@@ -5,11 +5,12 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from query_telemetry import _load_json as _qt_load_json, _save_json as _qt_save_json
 
+from query_telemetry import _load_json as _qt_load_json
+from query_telemetry import _save_json as _qt_save_json
 from services.expressive_engine import expressive_engine
 from services.llm_client import GeminiKeyRotator
 from services.telemetry import telemetry_manager
@@ -54,8 +55,8 @@ class BatchEvaluationReport(BaseModel):
     model_config = ConfigDict(extra="ignore", protected_namespaces=())
     total_unmatched_unique: int
     evaluated_at: str
-    high_priority_candidates: List[UnmatchedQueryRecord]
-    register_breakdown: Dict[str, int]
+    high_priority_candidates: list[UnmatchedQueryRecord]
+    register_breakdown: dict[str, int]
 
 
 class HistoricalContext(BaseModel):
@@ -88,13 +89,13 @@ class KhmerLinguisticEntry(BaseModel):
     )
     historical_context: HistoricalContext
     definition_km: str = Field(..., description="Khmer language dictionary definition")
-    usage_examples: List[str] = Field(
+    usage_examples: list[str] = Field(
         default_factory=list, description="Usage example sentences in Khmer"
     )
-    phonetic_variants: List[str] = Field(
+    phonetic_variants: list[str] = Field(
         default_factory=list, description="Phonetic spelling variants"
     )
-    synonyms: List[str] = Field(default_factory=list, description="Khmer synonyms")
+    synonyms: list[str] = Field(default_factory=list, description="Khmer synonyms")
     is_chuon_nath_standard: bool = Field(
         default=False, description="Whether entry exists in Chuon Nath dictionary"
     )
@@ -130,11 +131,11 @@ class BatchTelemetryEvaluator:
         self.unmatched_jsonl_path = os.path.join(storage_dir, UNMATCHED_JSONL_FILE)
         self.telemetry_json_path = os.path.join(storage_dir, TELEMETRY_JSON_FILE)
 
-    def _load_json(self, path: str) -> Dict[str, Any]:
+    def _load_json(self, path: str) -> dict[str, Any]:
         data = _qt_load_json(path)
         return data if isinstance(data, dict) else {}
 
-    def _save_json(self, path: str, data: Dict[str, Any]) -> None:
+    def _save_json(self, path: str, data: dict[str, Any]) -> None:
         parent = os.path.dirname(os.path.abspath(path))
         if parent:
             os.makedirs(parent, exist_ok=True)
@@ -180,7 +181,11 @@ class BatchTelemetryEvaluator:
             with open(self.unmatched_jsonl_path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(payload.model_dump(), ensure_ascii=False) + "\n")
         except OSError as exc:
-            logger.warning("Failed writing unmatched JSONL (%s): %s", self.unmatched_jsonl_path, exc)
+            logger.warning(
+                "Failed writing unmatched JSONL (%s): %s",
+                self.unmatched_jsonl_path,
+                exc,
+            )
 
         return payload
 
@@ -190,8 +195,8 @@ class BatchTelemetryEvaluator:
         and provides register metrics.
         """
         unmatched_data = self._load_json(self.unmatched_json_path)
-        candidates: List[UnmatchedQueryRecord] = []
-        register_counts: Dict[str, int] = {}
+        candidates: list[UnmatchedQueryRecord] = []
+        register_counts: dict[str, int] = {}
         now_iso = _utc_now_iso()
 
         for item in unmatched_data.values():
@@ -230,7 +235,7 @@ class BatchTelemetryEvaluator:
 
 
 class LLMBatchCurator:
-    def __init__(self, rotator: Optional[GeminiKeyRotator] = None):
+    def __init__(self, rotator: GeminiKeyRotator | None = None):
         # Accept an injected rotator (useful for testing) or create a default one.
         self.rotator: GeminiKeyRotator = (
             rotator if rotator is not None else GeminiKeyRotator()
@@ -238,7 +243,7 @@ class LLMBatchCurator:
 
     async def curate_batch(
         self, min_hits: int = 5, max_batch_size: int = 5, sleep_interval: float = 2.0
-    ) -> List[KhmerLinguisticEntry]:
+    ) -> list[KhmerLinguisticEntry]:
         """
         Fetches candidates from TelemetryManager meeting min_hits and generates structured
         Pydantic KhmerLinguisticEntry entries via Google GenAI or deterministic fallback.
@@ -249,7 +254,7 @@ class LLMBatchCurator:
             :max_batch_size
         ]
 
-        results: List[KhmerLinguisticEntry] = []
+        results: list[KhmerLinguisticEntry] = []
         for idx, cand in enumerate(candidates):
             if idx > 0 and sleep_interval > 0:
                 await asyncio.sleep(sleep_interval)
@@ -266,10 +271,10 @@ class LLMBatchCurator:
     async def _curate_single_term(
         self,
         term: str,
-        reg_meta: Dict[str, Any],
+        reg_meta: dict[str, Any],
         max_retries: int = 3,
         base_backoff: float = 2.0,
-    ) -> Optional[KhmerLinguisticEntry]:
+    ) -> KhmerLinguisticEntry | None:
         if self.rotator.current_key:
             for attempt in range(max_retries):
                 try:
@@ -290,7 +295,7 @@ class LLMBatchCurator:
                     )
                     if response and getattr(response, "parsed", None):
                         return response.parsed
-                except Exception as e:
+                except (OSError, RuntimeError, ValueError, TypeError) as e:
                     err_msg = str(e).lower()
                     status_code = getattr(e, "code", getattr(e, "status_code", None))
                     if (

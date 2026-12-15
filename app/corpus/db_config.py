@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
 
 import aiosqlite
 
 
 @asynccontextmanager
-async def get_configured_aiosqlite_connection(db_path: str) -> AsyncIterator[aiosqlite.Connection]:
+async def get_configured_aiosqlite_connection(
+    db_path: str,
+) -> AsyncIterator[aiosqlite.Connection]:
     """Yield an aiosqlite connection configured for concurrency with lock retry safety."""
     conn = await aiosqlite.connect(db_path, timeout=15.0)
     try:

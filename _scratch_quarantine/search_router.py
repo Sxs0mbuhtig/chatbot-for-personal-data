@@ -1,5 +1,5 @@
-import json
 from typesense import Client
+
 from khmer_normalizer import normalize_khmer_orthography
 
 

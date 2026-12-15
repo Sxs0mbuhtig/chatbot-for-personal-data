@@ -1,9 +1,10 @@
-from utils.formatting import clean_khmer as _canon_clean_khmer
 import json
-import re
+import logging
 import os
+
 import typesense
-import unicodedata2 as unicodedata
+
+from utils.formatting import clean_khmer as _canon_clean_khmer
 
 client = typesense.Client(
     {
@@ -69,11 +70,14 @@ def load_chuon_nath(filepath: str) -> list:
     return docs
 
 
+logger = logging.getLogger(__name__)
+
+
 if __name__ == "__main__":
     try:
         client.collections["omnisense_lexicon"].delete()
-    except Exception:
-        pass
+    except (OSError, RuntimeError, ValueError):
+        logger.debug("Collection 'omnisense_lexicon' not present before recreation")
 
     client.collections.create(schema)
     docs = load_chuon_nath("chuon_nath_full.json")

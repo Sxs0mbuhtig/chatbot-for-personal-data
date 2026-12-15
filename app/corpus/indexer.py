@@ -1,6 +1,7 @@
 import logging
-from typing import List, Dict, Any
+
 import typesense
+
 from app.corpus.storage import CorpusStagingStorage
 
 logger = logging.getLogger("km_lexicon.indexer")
@@ -23,16 +24,28 @@ class CorpusIndexer:
                 {"name": "id", "type": "string"},
                 {"name": "url", "type": "string"},
                 {"name": "title", "type": "string", "optional": True},
-                {"name": "author", "type": "string", "optional": True, "facet": True},  # Added facet: true
-                {"name": "published_date", "type": "string", "optional": True, "facet": True},
+                {
+                    "name": "author",
+                    "type": "string",
+                    "optional": True,
+                    "facet": True,
+                },  # Added facet: true
+                {
+                    "name": "published_date",
+                    "type": "string",
+                    "optional": True,
+                    "facet": True,
+                },
                 {"name": "content", "type": "string"},
                 {"name": "content_hash", "type": "string", "facet": True},
             ],
         }
         try:
             self.ts_client.collections[CORPUS_COLLECTION_NAME].retrieve()
-            logger.info(f"Typesense collection '{CORPUS_COLLECTION_NAME}' already exists.")
-        except Exception:
+            logger.info(
+                f"Typesense collection '{CORPUS_COLLECTION_NAME}' already exists."
+            )
+        except (OSError, RuntimeError, ValueError):
             logger.info(f"Creating Typesense collection '{CORPUS_COLLECTION_NAME}'...")
             self.ts_client.collections.create(schema)
 
@@ -40,9 +53,13 @@ class CorpusIndexer:
         """Fetch sanitized articles from SQLite staging and batch index them into Typesense."""
         await self.ensure_collection()
 
-        articles = await self.storage.get_articles_by_status(status="sanitized", limit=batch_size)
+        articles = await self.storage.get_articles_by_status(
+            status="sanitized", limit=batch_size
+        )
         if not articles:
-            articles = await self.storage.get_articles_by_status(status="pending", limit=batch_size)
+            articles = await self.storage.get_articles_by_status(
+                status="pending", limit=batch_size
+            )
 
         if not articles:
             logger.info("No articles found for indexing.")
@@ -68,12 +85,14 @@ class CorpusIndexer:
             self.ts_client.collections[CORPUS_COLLECTION_NAME].documents.import_(
                 docs, {"action": "upsert"}
             )
-            logger.info(f"Successfully indexed batch of {len(docs)} documents into Typesense.")
+            logger.info(
+                f"Successfully indexed batch of {len(docs)} documents into Typesense."
+            )
 
             for article_id in article_ids:
                 await self.storage.update_status(article_id, status="indexed")
 
             return len(docs)
-        except Exception as e:
+        except (OSError, RuntimeError, ValueError, TypeError) as e:
             logger.error(f"Failed to batch index corpus documents into Typesense: {e}")
             return 0

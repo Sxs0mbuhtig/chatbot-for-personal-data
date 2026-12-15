@@ -1,5 +1,6 @@
-import os
 import json
+import os
+
 import typesense
 from dotenv import load_dotenv
 
@@ -26,7 +27,7 @@ def recreate_collection():
     try:
         client.collections[collection_name].delete()
         print(f"🗑️ Dropped existing collection '{collection_name}'.")
-    except Exception:
+    except (OSError, RuntimeError, ValueError):
         print(f"ℹ️ Collection '{collection_name}' did not exist on server.")
 
     schema_path = "schema.json"

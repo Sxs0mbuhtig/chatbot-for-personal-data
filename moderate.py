@@ -1,10 +1,12 @@
-from haproxy_reachability_helper_and_fallback_integration import is_gateway_reachable as _canon_is_gateway_reachable
+import json
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-import json
-import logging
-import socket
+
+from haproxy_reachability_helper_and_fallback_integration import (
+    is_gateway_reachable as _canon_is_gateway_reachable,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +45,12 @@ def evaluate_query(
     max_length: int = 128,
 ) -> ModerationDecision:
     """Fail closed when gateway is unreachable or in fallback; otherwise validate and bound input."""
-    if fallback_active or not is_gateway_reachable(host=host, port=port, timeout=timeout):
-        return ModerationDecision(allowed=False, reason="fail_closed_gateway_unavailable")
+    if fallback_active or not is_gateway_reachable(
+        host=host, port=port, timeout=timeout
+    ):
+        return ModerationDecision(
+            allowed=False, reason="fail_closed_gateway_unavailable"
+        )
 
     if not isinstance(raw_query, str):
         return ModerationDecision(allowed=False, reason="invalid_query_type")
