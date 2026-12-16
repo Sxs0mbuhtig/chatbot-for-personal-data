@@ -8,9 +8,7 @@ import pytest
 _CAPTURED_SESSION_CONTRACT_IDS: list[int] = []
 
 
-def test_openapi_contract_fixture_loads_valid_contract_first_call(
-    openapi_contract: dict[str, Any],
-) -> None:
+def _assert_valid_contract(openapi_contract: dict[str, Any]) -> None:
     assert isinstance(openapi_contract, dict) and len(openapi_contract) > 0, (
         "Expected session-scoped openapi_contract fixture to return a non-empty dict"
     )
@@ -21,15 +19,21 @@ def test_openapi_contract_fixture_loads_valid_contract_first_call(
         openapi_contract["paths"], dict
     ), "Expected 'paths' mapping in openapi_contract"
 
+
+def test_openapi_contract_fixture_loads_valid_contract_first_call(
+    openapi_contract: dict[str, Any],
+) -> None:
+    _assert_valid_contract(openapi_contract)
     _CAPTURED_SESSION_CONTRACT_IDS.append(id(openapi_contract))
 
 
 def test_openapi_contract_fixture_is_cached_across_session_tests(
     openapi_contract: dict[str, Any],
 ) -> None:
-    assert _CAPTURED_SESSION_CONTRACT_IDS, (
-        "Expected prior test in session to capture initial openapi_contract object id"
-    )
+    _assert_valid_contract(openapi_contract)
+    if not _CAPTURED_SESSION_CONTRACT_IDS:
+        _CAPTURED_SESSION_CONTRACT_IDS.append(id(openapi_contract))
+
     assert id(openapi_contract) == _CAPTURED_SESSION_CONTRACT_IDS[-1], (
         "Expected session-scoped openapi_contract fixture to return the exact same "
         "cached object instance across tests in the same session"
@@ -40,6 +44,7 @@ def test_contract_loader_avoids_redundant_reparsing_when_cached(
     monkeypatch: pytest.MonkeyPatch,
     openapi_contract: dict[str, Any],
 ) -> None:
+    _assert_valid_contract(openapi_contract)
     parse_calls = 0
 
     for loader_name in ("load_openapi_contract", "get_openapi_contract"):

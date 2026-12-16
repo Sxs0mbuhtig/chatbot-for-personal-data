@@ -28,6 +28,12 @@ omit = [
 [tool.ruff]
 force-exclude = true
 extend-exclude = [
+  "*.d.ts",
+  "**/*.d.ts",
+  "*.mjs",
+  "**/*.mjs",
+  "*.sh",
+  "**/*.sh",
   "*.txt",
   "**/*.txt",
   ".gitignore",

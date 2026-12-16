@@ -14,10 +14,14 @@ def extract_nested_item_field_rules(
     spec = load_openapi_document(spec_path)
     schemas = spec.get("components", {}).get("schemas", {})
     if not isinstance(schemas, dict) or permitted_schema_name not in schemas:
-        raise ValueError(f"Missing permitted schema '{permitted_schema_name}' in OpenAPI spec")
+        raise ValueError(
+            f"Missing permitted schema '{permitted_schema_name}' in OpenAPI spec"
+        )
 
     permitted_schema = _resolve_ref(schemas[permitted_schema_name], spec)
-    entries_prop = _resolve_ref(permitted_schema.get("properties", {}).get("entries", {}), spec)
+    entries_prop = _resolve_ref(
+        permitted_schema.get("properties", {}).get("entries", {}), spec
+    )
     entry_item_schema = _resolve_ref(entries_prop.get("items", {}), spec)
     entry_props = entry_item_schema.get("properties", {})
 

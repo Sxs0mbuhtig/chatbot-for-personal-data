@@ -11,7 +11,9 @@ PERMITTED_FIXTURE_FILES = sorted(FIXTURES_DIR.glob("permitted*.json"))
 REQUIRED_COGNATE_FIELDS = ("language", "related_form", "note")
 
 
-def _extract_cognate_items(entry: dict[str, Any], fixture_name: str, entry_index: int) -> list[Any]:
+def _extract_cognate_items(
+    entry: dict[str, Any], fixture_name: str, entry_index: int
+) -> list[Any]:
     for key in ("cognates", "regional_cognates"):
         if key in entry and entry[key] is not None:
             items = entry[key]

@@ -9,7 +9,7 @@ from utils.formatting import clean_khmer as _canon_clean_khmer
 client = typesense.Client(
     {
         "nodes": [{"host": "localhost", "port": "8108", "protocol": "http"}],
-        "api_key": "xyz_secret_key_123",
+        "api_key": os.getenv("TYPESENSE_API_KEY", ""),
         "connection_timeout_seconds": 15,
     }
 )

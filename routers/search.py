@@ -184,12 +184,18 @@ def _to_result_item(item: Any, idx: int) -> SearchResultItem:
         ipa_raw = (
             item.get("ipa_km") if "ipa_km" in item else item.get("ipa_transcription")
         )
-        ipa_km = str(ipa_raw).strip() if ipa_raw is not None and str(ipa_raw).strip() else None
+        ipa_km = (
+            str(ipa_raw).strip()
+            if ipa_raw is not None and str(ipa_raw).strip()
+            else None
+        )
 
         pos_raw = item.get("pos")
         pos_val: str | list[str] | None
         if isinstance(pos_raw, list):
-            pos_list = [str(p).strip() for p in pos_raw if p is not None and str(p).strip()]
+            pos_list = [
+                str(p).strip() for p in pos_raw if p is not None and str(p).strip()
+            ]
             pos_val = pos_list if pos_list else "ន."
         elif pos_raw is not None and str(pos_raw).strip():
             pos_val = str(pos_raw).strip()

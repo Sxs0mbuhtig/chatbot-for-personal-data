@@ -30,7 +30,9 @@ def assert_outcome_present(
 )
 def test_payload_missing_outcome_field_is_rejected(expected_outcome: str) -> None:
     payload_without_outcome: dict[str, Any] = {
-        "reason": "query_permitted" if expected_outcome == "permitted" else "guard_rejected_query",
+        "reason": "query_permitted"
+        if expected_outcome == "permitted"
+        else "guard_rejected_query",
     }
 
     with pytest.raises(AssertionError, match="outcome"):

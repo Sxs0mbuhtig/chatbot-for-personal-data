@@ -36,9 +36,7 @@ def _bind_fake_redis_everywhere() -> list[Any]:
         if mgr is not None:
             patches.append(patch.object(mgr, "_redis_client", new=fake_client))
             patches.append(
-                patch.object(
-                    mgr, "use_in_memory_fallback", new=True, create=True
-                )
+                patch.object(mgr, "use_in_memory_fallback", new=True, create=True)
             )
     except ImportError:
         pass
@@ -485,7 +483,9 @@ async def test_telemetry_curation_batch_sleeps_between_llm_calls():
     curate_mock = AsyncMock(return_value=mock_entry)
     top_queries_mock = AsyncMock(return_value=seeded_top_items)
 
-    target_curator = getattr(manager, "_curator", None) or batch_evaluator.llm_batch_curator
+    target_curator = (
+        getattr(manager, "_curator", None) or batch_evaluator.llm_batch_curator
+    )
     extra_patches: list[Any] = [
         patch.object(manager, "get_top_unresolved_queries", new=top_queries_mock),
         patch.object(target_curator, "_curate_single_term", new=curate_mock),
@@ -514,6 +514,8 @@ async def test_telemetry_curation_batch_sleeps_between_llm_calls():
     assert shared_sleep.call_count == 2
     shared_sleep.assert_called_with(2.0)
     assert len(results) == 3
+
+
 def test_educational_card_phonetic_bridge_api_roundtrip():
     """
     Full API integration test: searching the phonetic modern spelling «លឺ»

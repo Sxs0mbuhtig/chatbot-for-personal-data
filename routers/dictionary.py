@@ -336,9 +336,7 @@ async def create_dictionary_entry(
                 )
                 dup_params.extend(lookup_keys)
 
-            dup_sql = (
-                f"SELECT 1 FROM dictionary WHERE ({' OR '.join(dup_predicates)}) LIMIT 1"
-            )
+            dup_sql = f"SELECT 1 FROM dictionary WHERE ({' OR '.join(dup_predicates)}) LIMIT 1"
             if conn.execute(dup_sql, dup_params).fetchone() is not None:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,

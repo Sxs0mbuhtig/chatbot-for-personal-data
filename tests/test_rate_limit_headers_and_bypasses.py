@@ -101,7 +101,9 @@ def _ensure_articles_table_if_sqlite(db_path_str: str | None) -> None:
         pass
 
 
-def _sync_middleware_state(client: TestClient, sandbox_burst: int = 2, sandbox_sustained: int = 4) -> None:
+def _sync_middleware_state(
+    client: TestClient, sandbox_burst: int = 2, sandbox_sustained: int = 4
+) -> None:
     """Keep live middleware policies and sliding windows deterministic across test runs."""
     import main as main_mod
 
@@ -173,7 +175,11 @@ def test_public_endpoints_expose_rate_limit_headers_and_429_envelope() -> None:
 
             if seen_429 is not None:
                 retry_after = seen_429.headers.get("Retry-After")
-                assert retry_after is not None and retry_after.isdigit() and int(retry_after) >= 1
+                assert (
+                    retry_after is not None
+                    and retry_after.isdigit()
+                    and int(retry_after) >= 1
+                )
                 assert seen_429.headers.get("X-RateLimit-Remaining") == "0"
                 body = seen_429.json()
                 assert body.get("outcome") == "rate-limited"

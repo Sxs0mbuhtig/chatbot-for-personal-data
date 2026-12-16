@@ -66,7 +66,9 @@ async def search_regional_cognates(
     limit: int = Query(10, ge=1, le=100),
 ):
     try:
-        raw_type = cognate_type.default if hasattr(cognate_type, "default") else cognate_type
+        raw_type = (
+            cognate_type.default if hasattr(cognate_type, "default") else cognate_type
+        )
         clean_type = raw_type if isinstance(raw_type, str) and raw_type else None
 
         raw_limit = limit.default if hasattr(limit, "default") else limit
@@ -111,7 +113,14 @@ async def search_regional_cognates(
         return CognateSearchResponse(
             found=len(hits), page=result.get("page", 1), hits=hits
         )
-    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as e:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ) as e:
         if "not found" in str(e).lower() or "404" in str(e).lower():
             return CognateSearchResponse(found=0, page=1, hits=[])
         raise HTTPException(status_code=500, detail=str(e))

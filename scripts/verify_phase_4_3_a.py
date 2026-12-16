@@ -122,13 +122,21 @@ def _assert_429_contract(resp: Any, expected_tier: str) -> None:
     assert body.get("outcome") == "rate-limited", f"Unexpected 429 outcome: {body}"
     assert body.get("reason") == "rate_limit_exceeded", f"Unexpected 429 reason: {body}"
     if "error" in body and body["error"] is not None:
-        assert isinstance(body["error"], dict), f"Expected error object, got {body['error']!r}"
+        assert isinstance(body["error"], dict), (
+            f"Expected error object, got {body['error']!r}"
+        )
 
 
-def _verify_openapi_contract(client: TestClient, discovered_paths: list[str]) -> dict[str, Any]:
-    assert "/openapi.json" in discovered_paths, "Missing /openapi.json route on main:app"
+def _verify_openapi_contract(
+    client: TestClient, discovered_paths: list[str]
+) -> dict[str, Any]:
+    assert "/openapi.json" in discovered_paths, (
+        "Missing /openapi.json route on main:app"
+    )
     resp = client.get("/openapi.json")
-    assert resp.status_code == 200, f"Expected 200 from /openapi.json, got {resp.status_code}"
+    assert resp.status_code == 200, (
+        f"Expected 200 from /openapi.json, got {resp.status_code}"
+    )
     spec = resp.json()
     assert isinstance(spec, dict)
     assert str(spec.get("openapi", "")).startswith("3."), (

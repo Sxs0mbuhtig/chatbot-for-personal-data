@@ -74,7 +74,9 @@ def test_lexicon_aggregator_comprehensive_execution():
         except _EXC_TYPES as _exc:
             _ = _exc
             continue
-        for method_name, method in inspect.getmembers(instance, predicate=inspect.ismethod):
+        for method_name, method in inspect.getmembers(
+            instance, predicate=inspect.ismethod
+        ):
             if method_name.startswith("_"):
                 continue
             _invoke_with_fallbacks(method, mock_data)

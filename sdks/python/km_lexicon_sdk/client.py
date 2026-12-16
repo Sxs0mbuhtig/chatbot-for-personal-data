@@ -85,7 +85,9 @@ class KmLexiconError(Exception):
         super().__init__(message)
         self.status_code = status_code
         self.envelope = envelope
-        self.rate_limit = rate_limit or (envelope.rate_limit if envelope else RateLimitInfo())
+        self.rate_limit = rate_limit or (
+            envelope.rate_limit if envelope else RateLimitInfo()
+        )
 
 
 class KmLexiconApiError(KmLexiconError):
@@ -122,10 +124,9 @@ def _build_url(path: str, params: Mapping[str, Any] | None = None) -> str:
 def _process_response(response: httpx.Response) -> QueryEnvelope:
     envelope = QueryEnvelope.from_response(response)
     if response.status_code == 429 or envelope.outcome == "rate-limited":
-        msg = (
-            (envelope.error or {}).get("message")
-            or f"Rate limit exceeded (HTTP {response.status_code})"
-        )
+        msg = (envelope.error or {}).get(
+            "message"
+        ) or f"Rate limit exceeded (HTTP {response.status_code})"
         raise KmLexiconRateLimitError(
             msg,
             status_code=response.status_code,
@@ -133,10 +134,9 @@ def _process_response(response: httpx.Response) -> QueryEnvelope:
             rate_limit=envelope.rate_limit,
         )
     if response.status_code >= 400 or envelope.error is not None:
-        msg = (
-            (envelope.error or {}).get("message")
-            or f"API request failed (HTTP {response.status_code})"
-        )
+        msg = (envelope.error or {}).get(
+            "message"
+        ) or f"API request failed (HTTP {response.status_code})"
         raise KmLexiconApiError(
             msg,
             status_code=response.status_code,
@@ -237,7 +237,9 @@ class KmLexiconClient(_BaseClientConfig):
         merged = {"q": q, **params}
         return self.request("GET", "/api/cognates/search", params=merged)
 
-    def get_etymology_lineage(self, target_id: int | str, **params: Any) -> QueryEnvelope:
+    def get_etymology_lineage(
+        self, target_id: int | str, **params: Any
+    ) -> QueryEnvelope:
         return self.request(
             "GET", f"/api/v1/etymology/lineage/{target_id}", params=params or None
         )
@@ -312,16 +314,22 @@ class AsyncKmLexiconClient(_BaseClientConfig):
         return _process_response(response)
 
     async def search(self, q: str, **params: Any) -> QueryEnvelope:
-        return await self.request("GET", "/api/v1/dictionary/search", params={"q": q, **params})
+        return await self.request(
+            "GET", "/api/v1/dictionary/search", params={"q": q, **params}
+        )
 
     async def get_entry(self, term: str, **params: Any) -> QueryEnvelope:
-        return await self.request("GET", f"/api/v1/dictionary/{term}", params=params or None)
+        return await self.request(
+            "GET", f"/api/v1/dictionary/{term}", params=params or None
+        )
 
     async def create_entry(self, payload: Mapping[str, Any]) -> QueryEnvelope:
         return await self.request("POST", "/api/v1/dictionary", json_body=payload)
 
     async def search_cognates(self, q: str, **params: Any) -> QueryEnvelope:
-        return await self.request("GET", "/api/cognates/search", params={"q": q, **params})
+        return await self.request(
+            "GET", "/api/cognates/search", params={"q": q, **params}
+        )
 
     async def get_etymology_lineage(
         self, target_id: int | str, **params: Any
@@ -341,5 +349,7 @@ class AsyncKmLexiconClient(_BaseClientConfig):
 
     async def translate(self, q: str, target_lang: str, **params: Any) -> QueryEnvelope:
         return await self.request(
-            "GET", "/api/v1/translate", params={"q": q, "target_lang": target_lang, **params}
+            "GET",
+            "/api/v1/translate",
+            params={"q": q, "target_lang": target_lang, **params},
         )

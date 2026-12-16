@@ -1,12 +1,13 @@
 import json
 import logging
+import os
 import urllib.error
 import urllib.request
 
 # System Endpoints
 HAPROXY_ENDPOINT = "http://127.0.0.1:11435/api/generate"
 TYPESENSE_ENDPOINT = "http://127.0.0.1:8108/collections/km_lexicon_entries/documents"
-TYPESENSE_API_KEY = "xyz"
+TYPESENSE_API_KEY = os.getenv("TYPESENSE_API_KEY", "")
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"

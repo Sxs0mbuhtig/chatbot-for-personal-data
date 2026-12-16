@@ -180,7 +180,14 @@ async def get_regional_cognates(
         payload = _normalize_cognate_payload(res, page=page)
     except (HTTPException, RateLimitExceededError, GuardRefusedError):
         raise
-    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError) as exc:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ) as exc:
         logger.warning(f"Cognate lookup fallback for '{cleaned}': {exc}")
         payload = CognateSearchResponse(found=0, page=page, hits=[])
 

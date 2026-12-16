@@ -84,13 +84,19 @@ def _extract_enums_from_openapi_dict(contract: dict[str, Any]) -> dict[str, set[
         if isinstance(reasons, list) and reasons:
             outcome_prop = props.get("outcome")
             outcomes: list[str] = []
-            if isinstance(outcome_prop, dict) and isinstance(outcome_prop.get("enum"), list):
+            if isinstance(outcome_prop, dict) and isinstance(
+                outcome_prop.get("enum"), list
+            ):
                 outcomes = [str(o) for o in outcome_prop["enum"] if o is not None]
             if not outcomes:
                 lower_name = str(schema_name).lower()
                 if "permit" in lower_name or "search" in lower_name:
                     outcomes = ["permitted"]
-                elif "reject" in lower_name or "error" in lower_name or "deny" in lower_name:
+                elif (
+                    "reject" in lower_name
+                    or "error" in lower_name
+                    or "deny" in lower_name
+                ):
                     outcomes = ["rejected"]
                 elif "rate" in lower_name or "limit" in lower_name:
                     outcomes = ["rate_limited"]
@@ -104,7 +110,9 @@ def _extract_enums_from_openapi_dict(contract: dict[str, Any]) -> dict[str, set[
     return result
 
 
-def _resolve_allowed_reason_enums(openapi_contract: dict[str, Any]) -> dict[str, set[str]]:
+def _resolve_allowed_reason_enums(
+    openapi_contract: dict[str, Any],
+) -> dict[str, set[str]]:
     """Resolve outcome -> allowed reason enum mapping without failing on empty/missing schemas."""
     resolved: dict[str, set[str]] = {}
     try:

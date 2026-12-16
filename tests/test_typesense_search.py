@@ -1,4 +1,5 @@
-# tests/test_typesense_search.py
+from __future__ import annotations
+
 import warnings
 from pathlib import Path
 

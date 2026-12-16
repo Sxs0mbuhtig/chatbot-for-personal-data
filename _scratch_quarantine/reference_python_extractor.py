@@ -55,16 +55,28 @@ def extract_reason_enums_by_outcome(
     }
 
     envelope_schema = _resolve_ref(schemas.get(envelope_schema_name, {}), spec)
-    envelope_reason = _resolve_ref(envelope_schema.get("properties", {}).get("reason", {}), spec)
-    fallback_reasons = list(envelope_reason.get("enum", [])) if isinstance(envelope_reason, dict) else []
+    envelope_reason = _resolve_ref(
+        envelope_schema.get("properties", {}).get("reason", {}), spec
+    )
+    fallback_reasons = (
+        list(envelope_reason.get("enum", []))
+        if isinstance(envelope_reason, dict)
+        else []
+    )
 
     reasons_by_outcome: dict[str, list[str]] = {}
     for outcome_key, schema_name in mapping.items():
         if schema_name not in schemas:
-            raise ValueError(f"Missing schema '{schema_name}' for outcome '{outcome_key}'")
+            raise ValueError(
+                f"Missing schema '{schema_name}' for outcome '{outcome_key}'"
+            )
         outcome_schema = _resolve_ref(schemas[schema_name], spec)
         props = outcome_schema.get("properties", {})
-        reason_prop = _resolve_ref(props.get("reason", {}), spec) if isinstance(props, dict) else {}
+        reason_prop = (
+            _resolve_ref(props.get("reason", {}), spec)
+            if isinstance(props, dict)
+            else {}
+        )
 
         enum_values = reason_prop.get("enum") if isinstance(reason_prop, dict) else None
         if isinstance(enum_values, list):

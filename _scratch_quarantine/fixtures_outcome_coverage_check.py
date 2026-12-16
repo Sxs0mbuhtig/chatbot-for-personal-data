@@ -12,7 +12,9 @@ def detect_outcome_block(fixture_path: Path) -> str:
     for prefix in ("permitted", "guard-refused", "rate-limited"):
         if stem == prefix or stem.startswith(f"{prefix}-"):
             return prefix
-    raise ValueError(f"Unrecognized fixture outcome prefix in filename: {fixture_path.name}")
+    raise ValueError(
+        f"Unrecognized fixture outcome prefix in filename: {fixture_path.name}"
+    )
 
 
 def test_shared_fixtures_cover_all_outcomes() -> None:

@@ -16,7 +16,9 @@ def test_search():
                     "protocol": "http",
                 }
             ],
-            "api_key": os.getenv("TYPESENSE_API_KEY", "xyz"),
+            "api_key": os.getenv(
+                "TYPESENSE_API_KEY", os.getenv("TYPESENSE_API_KEY", "")
+            ),
         }
     )
 

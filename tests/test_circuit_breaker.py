@@ -24,7 +24,9 @@ async def _trip_breaker(
             with pytest.raises(Exception, match=expected_match):
                 await cb.execute(failing_func, f"{prefix}_{idx}")
         else:
-            with pytest.raises((RuntimeError, ValueError, OSError, KeyError, TypeError)):
+            with pytest.raises(
+                (RuntimeError, ValueError, OSError, KeyError, TypeError)
+            ):
                 await cb.execute(failing_func, f"{prefix}_{idx}")
 
 

@@ -18,7 +18,9 @@ _SAMPLE_COGNATE_VALUES: dict[str, str] = {
 }
 
 
-def _extract_cognate_items(entry: dict[str, Any], fixture_name: str, entry_index: int) -> list[Any]:
+def _extract_cognate_items(
+    entry: dict[str, Any], fixture_name: str, entry_index: int
+) -> list[Any]:
     for key in ("cognates", "regional_cognates"):
         if key in entry and entry[key] is not None:
             items = entry[key]

@@ -17,7 +17,9 @@ def recreate_collection():
                     "protocol": os.getenv("TYPESENSE_PROTOCOL", "http"),
                 }
             ],
-            "api_key": os.getenv("TYPESENSE_API_KEY", "xyz"),
+            "api_key": os.getenv(
+                "TYPESENSE_API_KEY", os.getenv("TYPESENSE_API_KEY", "")
+            ),
             "connection_timeout_seconds": 5,
         }
     )

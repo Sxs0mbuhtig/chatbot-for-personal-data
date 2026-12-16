@@ -75,4 +75,6 @@ def test_permitted_fixtures_with_cognates_include_non_empty_fields(
     assert isinstance(payload, dict), (
         f"Permitted fixture '{fixture_path.name}' must decode to a top-level JSON object"
     )
-    assert_permitted_cognates_have_non_empty_fields(payload, fixture_name=fixture_path.name)
+    assert_permitted_cognates_have_non_empty_fields(
+        payload, fixture_name=fixture_path.name
+    )

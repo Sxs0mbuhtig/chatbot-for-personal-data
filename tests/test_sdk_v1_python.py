@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import httpx
 import pytest
 
@@ -57,7 +59,10 @@ def test_sync_sdk_raises_rate_limit_error_on_429() -> None:
                 "outcome": "rate-limited",
                 "reason": "rate_limit_exceeded",
                 "data": None,
-                "error": {"code": "rate_limit_exceeded", "message": "Too many requests"},
+                "error": {
+                    "code": "rate_limit_exceeded",
+                    "message": "Too many requests",
+                },
             },
         )
 
@@ -74,11 +79,17 @@ def test_sync_sdk_raises_rate_limit_error_on_429() -> None:
 @pytest.mark.asyncio
 async def test_async_sdk_against_fastapi_asgi_transport() -> None:
     transport = httpx.ASGITransport(app=app)
-    async with AsyncKmLexiconClient("http://testserver", transport=transport) as client:
-        env = await client.search("computer")
-        assert env.status_code == 200
-        assert env.outcome in {"permitted", "degraded", "rate-limited", "refused"}
-        assert env.rate_limit.tier in {None, "sandbox", "academic", "developer"}
+    with (
+        patch("routers.search._typesense_collection_ready", return_value=False),
+        patch("routers.search._query_typesense", return_value=[]),
+    ):
+        async with AsyncKmLexiconClient(
+            "http://testserver", transport=transport
+        ) as client:
+            env = await client.search("computer")
+            assert env.status_code == 200
+            assert env.outcome in {"permitted", "degraded", "rate-limited", "refused"}
+            assert env.rate_limit.tier in {None, "sandbox", "academic", "developer"}
 
 
 def test_sync_sdk_raises_api_error_on_error_envelope() -> None:

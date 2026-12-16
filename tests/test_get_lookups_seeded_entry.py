@@ -71,7 +71,9 @@ def _sync_seeded_computer_to_search_db(
     row_dict = dict(row)
     hw = str(row_dict.get("headword") or "computer")
     nhw = str(row_dict.get("norm_headword") or hw)
-    defn = str(row_dict.get("definition") or row_dict.get("definition_km") or "computer")
+    defn = str(
+        row_dict.get("definition") or row_dict.get("definition_km") or "computer"
+    )
     pos = str(row_dict.get("pos") or "ន.")
     register = str(row_dict.get("register") or "neutral")
     ipa = str(row_dict.get("ipa_transcription") or "/computer/")

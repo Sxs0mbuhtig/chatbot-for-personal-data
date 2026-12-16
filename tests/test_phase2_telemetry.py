@@ -176,11 +176,17 @@ def _bind_fake_redis_to_manager(manager: TelemetryManager) -> list[Any]:
     ]
     if hasattr(manager, "_get_redis_client"):
         patches.append(
-            patch.object(manager, "_get_redis_client", new=AsyncMock(side_effect=_ensure_fake_client))
+            patch.object(
+                manager,
+                "_get_redis_client",
+                new=AsyncMock(side_effect=_ensure_fake_client),
+            )
         )
     if hasattr(manager, "_connect"):
         patches.append(
-            patch.object(manager, "_connect", new=AsyncMock(side_effect=_ensure_fake_client))
+            patch.object(
+                manager, "_connect", new=AsyncMock(side_effect=_ensure_fake_client)
+            )
         )
     return patches
 

@@ -57,8 +57,7 @@ def test_permitted_entry_missing_headword_is_rejected(
 ) -> None:
     entry_without_headword: dict[str, Any] = {"cognates": []}
     entries: list[dict[str, Any]] = [
-        {"headword": f"entry-{i}", "cognates": []}
-        for i in range(missing_index)
+        {"headword": f"entry-{i}", "cognates": []} for i in range(missing_index)
     ] + [entry_without_headword]
 
     payload: dict[str, Any] = {
