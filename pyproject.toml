@@ -46,6 +46,8 @@ extend-exclude = [
   "**/*.sql",
   "**/site-packages/**",
   "**/site-packages",
+  "**./_scratch_quarantine/**",
+  "**./_scratch_quarantine/*.py",
   ".venv",
   ".venv/**",
   "venv",
