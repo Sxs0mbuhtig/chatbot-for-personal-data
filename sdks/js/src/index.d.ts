@@ -23,7 +23,12 @@ export interface QueryEnvelope<T = unknown> {
   raw: Record<string, unknown>;
 }
 
-export interface KmLexiconClientOptions {
+export interface PinOptions {
+  corpusVersion?: string | null;
+  snapshotId?: string | null;
+}
+
+export interface KmLexiconClientOptions extends PinOptions {
   baseUrl?: string;
   apiKey?: string | null;
   clientTier?: string | null;
@@ -31,13 +36,34 @@ export interface KmLexiconClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-export interface RequestOptions {
+export interface RequestOptions extends PinOptions {
   params?: Record<string, string | number | boolean | null | undefined> | null;
   body?: unknown;
   headers?: Record<string, string>;
 }
 
+export interface NormalizeQueryOptions {
+  lang?: "km" | "th" | "lo" | "vi" | "en" | string;
+  toneSensitive?: boolean;
+  preserveZw?: boolean;
+}
+
+export interface SafeTruncateOptions {
+  ellipsis?: string;
+  locale?: string;
+}
+
 export function extractRateLimitInfo(headers?: Headers | null): RateLimitInfo;
+
+export function buildPinHeaders(options?: PinOptions): Record<string, string>;
+
+export declare function normalizeQuery(text: string, options?: NormalizeQueryOptions): string;
+
+export declare function safeTruncate(
+  text: string,
+  maxGraphemes: number,
+  options?: SafeTruncateOptions
+): string;
 
 export class KmLexiconError extends Error {
   readonly statusCode: number | null;
@@ -56,6 +82,8 @@ export class KmLexiconError extends Error {
 
 export class KmLexiconClient {
   readonly baseUrl: string;
+  readonly corpusVersion: string | null;
+  readonly snapshotId: string | null;
   readonly fetchImpl: typeof fetch;
   readonly defaultHeaders: Record<string, string>;
 

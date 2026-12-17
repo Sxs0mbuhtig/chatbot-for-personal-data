@@ -1,0 +1,203 @@
+{
+  "benchmark_suite": "phase4_3_five_lang_v2",
+  "languages": ["km", "th", "lo", "vi", "en"],
+  "thresholds": {
+    "min_km_tier2_recall": 0.95,
+    "max_variants_per_query": 10,
+    "min_other_lang_recall": 0.95,
+    "max_p50_ms": 25.0,
+    "max_p95_ms": 100.0
+  },
+  "cases": [
+    {
+      "id": "km_variant_kumpu",
+      "lang": "km",
+      "category": "orthographic_variant",
+      "query": "កុមព្យូទ័រ",
+      "expected_canonical": "កុំព្យូទ័រ",
+      "expected_tone_sensitive": "កុមព្យូទ័រ",
+      "expected_tone_insensitive": "កុមព្យូទ័រ",
+      "preserve_zw": true
+    },
+    {
+      "id": "km_monosyllable_cluster_tamruot",
+      "lang": "km",
+      "category": "orthographic_variant",
+      "query": "តំរួត",
+      "expected_canonical": "តម្រួត",
+      "expected_tone_sensitive": "តំរួត",
+      "expected_tone_insensitive": "តំរួត",
+      "preserve_zw": true
+    },
+    {
+      "id": "km_independent_vowel_lue",
+      "lang": "km",
+      "category": "independent_vowel",
+      "query": "ឮ",
+      "expected_canonical": "ឮ",
+      "expected_tone_sensitive": "ឮ",
+      "expected_tone_insensitive": "ឮ",
+      "preserve_zw": true
+    },
+    {
+      "id": "km_independent_vowel_roeleuk",
+      "lang": "km",
+      "category": "independent_vowel",
+      "query": "រឭក",
+      "expected_canonical": "រឭក",
+      "expected_tone_sensitive": "រឭក",
+      "expected_tone_insensitive": "រឭក",
+      "preserve_zw": true
+    },
+    {
+      "id": "km_coeng_and_zw_preserved",
+      "lang": "km",
+      "category": "cluster_integrity",
+      "query": "ខ្មែរ\u200bសិក្សា",
+      "expected_canonical": "ខ្មែរ\u200bសិក្សា",
+      "expected_tone_sensitive": "ខ្មែរ\u200bសិក្សា",
+      "expected_tone_insensitive": "ខ្មែរ\u200bសិក្សា",
+      "preserve_zw": true
+    },
+    {
+      "id": "km_coeng_and_zw_stripped",
+      "lang": "km",
+      "category": "cluster_integrity",
+      "query": "ខ្មែរ\u200bសិក្សា",
+      "expected_canonical": "ខ្មែរសិក្សា",
+      "expected_tone_sensitive": "ខ្មែរសិក្សា",
+      "expected_tone_insensitive": "ខ្មែរសិក្សា",
+      "preserve_zw": false
+    },
+    {
+      "id": "th_leading_vowel_and_thanthakhat",
+      "lang": "th",
+      "category": "abugida_marks",
+      "query": "คอมพิวเตอร์",
+      "expected_canonical": "คอมพิวเตอร์",
+      "expected_tone_sensitive": "คอมพิวเตอร์",
+      "expected_tone_insensitive": "คอมพิวเตอร์",
+      "preserve_zw": true
+    },
+    {
+      "id": "th_tone_and_leading_sara",
+      "lang": "th",
+      "category": "abugida_marks",
+      "query": "ภาษาไทย",
+      "expected_canonical": "ภาษาไทย",
+      "expected_tone_sensitive": "ภาษาไทย",
+      "expected_tone_insensitive": "ภาษาไทย",
+      "preserve_zw": true
+    },
+    {
+      "id": "th_thanthakhat_cancellation",
+      "lang": "th",
+      "category": "abugida_marks",
+      "query": "ศักดิ์สิทธิ์",
+      "expected_canonical": "ศักดิ์สิทธิ์",
+      "expected_tone_sensitive": "ศักดิ์สิทธิ์",
+      "expected_tone_insensitive": "ศักดิ์สิทธิ์",
+      "preserve_zw": true
+    },
+    {
+      "id": "lo_leading_vowel_and_tone",
+      "lang": "lo",
+      "category": "abugida_marks",
+      "query": "ຄອມພິວເຕີ",
+      "expected_canonical": "ຄອມພິວເຕີ",
+      "expected_tone_sensitive": "ຄອມພິວເຕີ",
+      "expected_tone_insensitive": "ຄອມພິວເຕີ",
+      "preserve_zw": true
+    },
+    {
+      "id": "lo_regional_phrase",
+      "lang": "lo",
+      "category": "abugida_marks",
+      "query": "ພາສາລາວ",
+      "expected_canonical": "ພາສາລາວ",
+      "expected_tone_sensitive": "ພາສາລາວ",
+      "expected_tone_insensitive": "ພາສາລາວ",
+      "preserve_zw": true
+    },
+    {
+      "id": "lo_tone_marks_and_vowels",
+      "lang": "lo",
+      "category": "abugida_marks",
+      "query": "ສຶກສາວິທະຍາ",
+      "expected_canonical": "ສຶກສາວິທະຍາ",
+      "expected_tone_sensitive": "ສຶກສາວິທະຍາ",
+      "expected_tone_insensitive": "ສຶກສາວິທະຍາ",
+      "preserve_zw": true
+    },
+    {
+      "id": "vi_nfc_vs_nfd_diacritics",
+      "lang": "vi",
+      "category": "diacritic_tone",
+      "query": "tiếng việt",
+      "expected_canonical": "tiếng việt",
+      "expected_tone_sensitive": "tiếng việt",
+      "expected_tone_insensitive": "tiêng viêt",
+      "preserve_zw": true
+    },
+    {
+      "id": "vi_tone_variant_hoc",
+      "lang": "vi",
+      "category": "diacritic_tone",
+      "query": "ngôn ngữ học",
+      "expected_canonical": "ngôn ngữ học",
+      "expected_tone_sensitive": "ngôn ngữ học",
+      "expected_tone_insensitive": "ngôn ngư hoc",
+      "preserve_zw": true
+    },
+    {
+      "id": "vi_horn_and_tone_marks",
+      "lang": "vi",
+      "category": "diacritic_tone",
+      "query": "phở bò",
+      "expected_canonical": "phở bò",
+      "expected_tone_sensitive": "phở bò",
+      "expected_tone_insensitive": "phơ bo",
+      "preserve_zw": true
+    },
+    {
+      "id": "en_anchor_computer",
+      "lang": "en",
+      "category": "cross_lingual_anchor",
+      "query": "Computer Linguistics",
+      "expected_canonical": "Computer Linguistics",
+      "expected_tone_sensitive": "Computer Linguistics",
+      "expected_tone_insensitive": "Computer Linguistics",
+      "preserve_zw": true
+    },
+    {
+      "id": "en_anchor_cognate",
+      "lang": "en",
+      "category": "cross_lingual_anchor",
+      "query": "Etymology & Cognates",
+      "expected_canonical": "Etymology & Cognates",
+      "expected_tone_sensitive": "Etymology & Cognates",
+      "expected_tone_insensitive": "Etymology & Cognates",
+      "preserve_zw": true
+    },
+    {
+      "id": "km_shifter_and_l_vs_r_boundary",
+      "lang": "km",
+      "category": "shifter_and_lr_boundary",
+      "query": "ឡាន",
+      "expected_canonical": "ឡាន",
+      "expected_tone_sensitive": "ឡាន",
+      "expected_tone_insensitive": "ឡាន",
+      "preserve_zw": true
+    },
+    {
+      "id": "en_hyphenated_loanword",
+      "lang": "en",
+      "category": "cross_lingual_anchor",
+      "query": "Franco-Khmer Lexicon",
+      "expected_canonical": "Franco-Khmer Lexicon",
+      "expected_tone_sensitive": "Franco-Khmer Lexicon",
+      "expected_tone_insensitive": "Franco-Khmer Lexicon",
+      "preserve_zw": true
+    }
+  ]
+}

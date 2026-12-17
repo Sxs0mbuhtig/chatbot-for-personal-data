@@ -76,7 +76,7 @@ _DB_ENV_KEYS: tuple[str, ...] = (
     "DICTIONARY_DB_PATH",
 )
 
-_TS_COLLECTION_NAME = os.getenv("TYPESENSE_COLLECTION", "km_lexicon_entries")
+_TS_COLLECTION_NAME = os.getenv("TYPESENSE_COLLECTION", "omnisense_lexicon")
 _TS_COLLECTION_CACHE_TTL_SECONDS = float(os.getenv("TYPESENSE_COLLECTION_TTL", "30.0"))
 _ts_collection_state: dict[str, tuple[bool, float]] = {}
 
@@ -121,6 +121,33 @@ class DictionarySearchEnvelope(QueryResponseEnvelope[SearchResponse]):
         default=None,
         description="Structured dictionary search payload when outcome is 'permitted'",
     )
+
+
+_KHMER_SCRIPT_RE = re.compile(r"[\u1780-\u17ff]")
+_TRAILING_KHMER_KHAN_RE = re.compile(r"[\u17d4\u17d5]+$")
+
+
+def _prepare_search_query(raw_query: str, *, lang: str | None = None) -> str:
+    validated = validate_non_empty_query(str(raw_query or ""))
+    normalized = normalize_khmer(validated).strip()
+    is_non_khmer = bool(
+        lang and lang.strip().lower() != "km"
+    ) or not _KHMER_SCRIPT_RE.search(normalized)
+    if is_non_khmer:
+        normalized = _TRAILING_KHMER_KHAN_RE.sub("", normalized).strip()
+        sanitized = (
+            sanitize_khmer_punctuation(normalized, lang=lang)
+            if "lang" in sanitize_khmer_punctuation.__code__.co_varnames
+            else sanitize_khmer_punctuation(normalized)
+        )
+        return _TRAILING_KHMER_KHAN_RE.sub("", sanitized).strip()
+
+    sanitized = (
+        sanitize_khmer_punctuation(normalized, lang=lang)
+        if "lang" in sanitize_khmer_punctuation.__code__.co_varnames
+        else sanitize_khmer_punctuation(normalized)
+    )
+    return normalize_khmer(sanitized).strip()
 
 
 def _resolve_active_db_path() -> Path:
@@ -438,24 +465,45 @@ def _query_typesense(cleaned_query: str, limit: int) -> list[dict[str, Any]]:
         return []
 
     try:
+        ts_not_found_exc: tuple[type[BaseException], ...] = ()
+        try:
+            import typesense.exceptions as ts_exceptions  # type: ignore[import-not-found]
+
+            if hasattr(ts_exceptions, "ObjectNotFound"):
+                ts_not_found_exc = (ts_exceptions.ObjectNotFound,)
+        except ImportError:
+            pass
+
         search_result = typesense_client.collections[
             _TS_COLLECTION_NAME
         ].documents.search(
             {
                 "q": cleaned_query,
-                "query_by": "canonical_headword,all_definitions_km,all_definitions_en",
+                "query_by": "canonical_headword,headword,norm_headword,definition,variants",
                 "per_page": limit,
             }
         )
+
         hits: list[dict[str, Any]] = []
         for hit in search_result.get("hits", []):
             doc = hit.get("document", {})
             if isinstance(doc, dict):
                 hits.append(_normalize_typesense_doc(doc))
         return hits
-    except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
+    except (
+        *ts_not_found_exc,
+        AttributeError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+    ) as exc:
         msg = str(exc).lower()
-        if "404" in msg or "not found" in msg:
+        is_not_found = (
+            isinstance(exc, ts_not_found_exc) or "404" in msg or "not found" in msg
+        )
+        if is_not_found:
             _invalidate_typesense_collection_cache(_TS_COLLECTION_NAME)
         logger.debug(
             "Typesense lookup fallback to SQLite for '%s': %s", cleaned_query, exc
@@ -483,6 +531,8 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> list[dict[str, Any
                 for c in (
                     "id",
                     "headword",
+                    "norm_headword",
+                    "canonical_headword",
                     "definition",
                     "pos",
                     "register",
@@ -494,6 +544,7 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> list[dict[str, Any
                 return []
 
             has_norm = "norm_headword" in cols
+            has_canonical = "canonical_headword" in cols
             select_clause = ", ".join(desired_cols)
 
             predicates = ["headword = ?"]
@@ -501,19 +552,24 @@ def _query_sqlite_fallback(cleaned_query: str, limit: int) -> list[dict[str, Any
             if has_norm:
                 predicates.append("norm_headword = ?")
                 params.append(cleaned_query)
+            if has_canonical:
+                predicates.append("canonical_headword = ?")
+                params.append(cleaned_query)
             predicates.append("headword LIKE ?")
             params.append(f"{cleaned_query}%")
+            if has_canonical:
+                predicates.append("canonical_headword LIKE ?")
+                params.append(f"{cleaned_query}%")
 
+            order_cases = ["WHEN headword = ? THEN 0"]
+            order_params: list[Any] = [cleaned_query]
+            if has_canonical:
+                order_cases.append("WHEN canonical_headword = ? THEN 1")
+                order_params.append(cleaned_query)
             if has_norm:
-                order_clause = (
-                    "CASE WHEN headword = ? THEN 0 "
-                    "WHEN norm_headword = ? THEN 1 "
-                    "ELSE 2 END, headword ASC"
-                )
-                order_params: list[Any] = [cleaned_query, cleaned_query]
-            else:
-                order_clause = "CASE WHEN headword = ? THEN 0 ELSE 2 END, headword ASC"
-                order_params = [cleaned_query]
+                order_cases.append("WHEN norm_headword = ? THEN 2")
+                order_params.append(cleaned_query)
+            order_clause = f"CASE {' '.join(order_cases)} ELSE 3 END, headword ASC"
 
             sql = (
                 f"SELECT {select_clause} FROM dictionary "
@@ -782,7 +838,9 @@ async def search_dictionary(
         )
 
     try:
-        validated_query = validate_non_empty_query(str(q or ""))
+        cleaned = _prepare_search_query(
+            q, lang=None
+        )  # or pass `lang` if you add `lang: str | None = Query(default=None)`
     except NormalizerGuardRefusedError as exc:
         raise GuardRefusedError(
             message=str(exc) or "Query parameter 'q' must not be empty or whitespace",
@@ -790,8 +848,6 @@ async def search_dictionary(
             status_code=422,
         ) from exc
 
-    sanitized = sanitize_khmer_punctuation(validated_query)
-    cleaned = normalize_khmer(sanitized).strip()
     if not cleaned:
         raise GuardRefusedError(
             message="Query parameter 'q' must not be empty or whitespace",

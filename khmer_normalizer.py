@@ -279,42 +279,32 @@ def count_khmer_graphemes(text: str) -> int:
     return len([c for c in clusters if c.strip()])
 
 
-def sanitize_khmer_punctuation(text: str) -> str:
-    """
-    Orthographic Punctuation & Spacing Sanitizer for Khmer script:
-    1. Replaces every loan comma (,) not followed by whitespace with ', ' and collapses extra spaces.
-    2. Collapses repeated Khmer Khan (។, U+17D4) marks to a single '។'.
-    3. Strips trailing colons (:), periods (.), and whitespace on non-Khan endings.
-    4. Terminates complete sentences/clauses with Khmer Khan (។, U+17D4) while keeping
-       short phrases/fragments/POS labels cleanly terminated without trailing colons or periods.
-    """
+_KHMER_CHAR_RE = re.compile(r"[\u1780-\u17ff]")
+_TRAILING_KHMER_PUNCT_RE = re.compile(r"[\u17d4\u17d5\u17d8\s]+$")
+
+
+def sanitize_khmer_punctuation(text: str, *, lang: str | None = None) -> str:
+    """Sanitize Khmer punctuation without polluting non-Khmer queries with '។'."""
     if not text:
         return ""
 
-    cleaned = clean_khmer_text(sanitize_unsafe_input(text))
-    if not cleaned:
-        return ""
+    is_non_khmer_lang = bool(lang and lang.strip().lower() != "km")
+    has_khmer_script = bool(_KHMER_CHAR_RE.search(text))
 
-    # 1. Normalize loan commas so ',' is followed by a single space
-    cleaned = re.sub(r",\s*", ", ", cleaned)
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
-
-    # 2. Collapse consecutive Khmer Khan (។, U+17D4) marks first
-    cleaned = re.sub(rf"{KHMER_KHAN}+", KHMER_KHAN, cleaned)
-
-    # If already ending with single Khan, return cleanly
-    if cleaned.endswith(KHMER_KHAN):
+    # Never append '។' to non-Khmer language requests or strings without Khmer script
+    if is_non_khmer_lang or not has_khmer_script:
+        cleaned = _TRAILING_KHMER_PUNCT_RE.sub("", text).strip()
+        cleaned = re.sub(r",(?!\s)", ", ", cleaned)
         return cleaned
 
-    # 3. Strip trailing colons, periods, and whitespace
+    cleaned = re.sub(r",(?!\s)", ", ", text)
     cleaned = re.sub(r"[:.\s]+$", "", cleaned).strip()
-    if not cleaned:
-        return ""
-
-    # 4. Contextual sentence termination with Khmer Khan (។, U+17D4)
-    if len(cleaned) >= 15 or any(marker in cleaned for marker in _CLAUSE_MARKERS):
-        return f"{cleaned}{KHMER_KHAN}"
-
+    if cleaned.endswith("។"):
+        return cleaned
+    if len(cleaned) >= 15 or any(
+        k in cleaned for k in ["ដែល", "គឺ", "ជា", "មាន", "បាន", "ត្រូវបាន"]
+    ):
+        return cleaned + "។"
     return cleaned
 
 
